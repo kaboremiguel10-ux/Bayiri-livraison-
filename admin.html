@@ -83,7 +83,14 @@ if (!manque($("msg"))) {
     stop(); $("panel").hidden = true; $("msg").hidden = true;
     if (!u || u.isAnonymous) { $("login").hidden = false; return; }
     db.collection("admins").doc(u.uid).get().then(function (d) {
-      if (!d.exists) { $("msg").textContent = "Ce compte n’a pas accès à l’administration."; $("msg").hidden = false; $("login").hidden = false; return; }
+      if (!d.exists) {
+        var m = $("msg"); m.textContent = "";
+        m.appendChild(el("p", "", "Ce compte n’a pas encore accès à l’administration. Copiez votre UID ci-dessous, créez le document dans la collection admins, puis rechargez cette page."));
+        var i = el("input"); i.readOnly = true; i.value = u.uid; i.addEventListener("focus", function () { i.select(); }); m.appendChild(i);
+        var b = btn("Copier l’UID", "o", function () { try { navigator.clipboard.writeText(u.uid); b.textContent = "✅ UID copié"; } catch (e) { i.select(); } }); m.appendChild(b);
+        m.appendChild(btn("Se déconnecter", "r", function () { auth.signOut(); }));
+        m.hidden = false; $("login").hidden = true; return;
+      }
       $("login").hidden = true; $("panel").hidden = false;
       unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreL(); rendreC(); }));
       unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { cmds = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreC(); }));
