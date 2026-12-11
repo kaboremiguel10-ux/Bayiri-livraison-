@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bayiri livreur – Livré vite, livré bien</title>
+<meta name="claude:search" content="Bayiri livreur : site de livraison à moto au Burkina Faso avec page d'accueil à slogans, création d'un profil client (nom, e-mail, téléphone, quartier) et formulaire de demande de livraison avec position GPS, paiement mobile (Orange Money, Moov Money, Wave), options express et programmée, code promo, parrainage, FAQ et bouton WhatsApp, envoyé par WhatsApp. Design vert et orange pour téléphone. Ressemble à une page de coursier local.">
+<style>
+:root{--bg:#fbf8f2;--card:#fff;--text:#1d2a22;--muted:#5d6b62;--green:#1f7a4d;--orange:#e8872b;--line:#e4ddd0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a15;--card:#1b261f;--text:#eef3ef;--muted:#a3b2a8;--green:#4cc185;--orange:#f0a050;--line:#2c3a31;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a15;--card:#1b261f;--text:#eef3ef;--muted:#a3b2a8;--green:#4cc185;--orange:#f0a050;--line:#2c3a31;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 40px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-weight:700}
+nav a{color:var(--green);text-decoration:none;font-size:.95rem}
+.hero{background:var(--green);color:#fff;border-radius:18px;padding:28px 20px;margin-top:4px}
+.hero h1{font-size:2rem;line-height:1.15;margin:0 0 10px}
+.hero p{color:#e6f4ec;margin:0 0 16px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tags span{background:rgba(255,255,255,.18);border-radius:20px;padding:5px 12px;font-size:.9rem}
+h2{font-size:1.3rem;margin:32px 0 12px}
+p{margin:0 0 10px;color:var(--muted)}
+.btn{display:block;background:var(--orange);color:#1d1204;border:0;border-radius:12px;padding:14px 20px;font-size:1rem;font-weight:700;cursor:pointer;text-decoration:none;width:100%;text-align:center}
+.btn.g{background:var(--green);color:#fff}
+.btn.o{background:transparent;color:var(--green);border:1px solid var(--green)}
+.grid{display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card b{display:block}
+.slogan{font-size:1.1rem;font-weight:700;color:var(--text);text-align:center;padding:18px 10px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.price{color:var(--orange);font-weight:600}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--muted);font-size:.9rem}
+.chk input{width:auto;margin-top:4px}
+.note{font-size:.85rem;color:var(--muted);margin-top:10px}
+.err{color:#c0392b;font-size:.9rem;margin-top:8px}
+.ok{color:var(--green);font-weight:600}
+footer{margin-top:30px;font-size:.85rem;color:var(--muted);text-align:center}
+.loc{background:transparent;border:1px dashed var(--green);color:var(--green);border-radius:10px;padding:8px 12px;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;margin-top:6px}
+.pays{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:4px}
+.pays label{margin:0;font-weight:600;font-size:.88rem;text-align:center;border:1px solid var(--line);border-radius:10px;padding:10px 4px;cursor:pointer;background:var(--bg)}
+.pays input{position:absolute;opacity:0;width:0}
+.pays label:has(input:checked){border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;background:var(--bg)}
+.total{font-size:1.2rem;font-weight:800;color:var(--orange)}
+.steps .card{display:flex;gap:12px;align-items:flex-start}.steps .n{background:var(--green);color:#fff;border-radius:50%;width:28px;height:28px;flex:none;display:grid;place-items:center;font-weight:700}
+.wa{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:#25d366;color:#fff;border-radius:50%;width:56px;height:56px;display:grid;place-items:center;font-size:1.6rem;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:5}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}summary{font-weight:600;cursor:pointer}details p{margin:8px 0 0}
+.loc:disabled{opacity:.6}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><span>🛵 Bayiri livreur 🇧🇫</span><a href="#compte" id="navCompte">Créer mon compte</a></nav>
+
+<section class="hero">
+<h1>Livré vite,<br>livré bien.</h1>
+<div class="tags"><span>Rapide</span><span>Fiable</span><span>Prix annoncé d’avance</span></div>
+<p>Colis, repas, courses, documents : on les récupère et on vous les livre où que vous soyez en ville.</p>
+<a class="btn" href="#demande">Demander une livraison</a>
+</section>
+
+<div class="slogan">« Vous restez tranquille, on s’occupe du reste. »</div>
+<div class="card"><b>🎁 Première livraison : code BIENVENUE = - 300 FCFA</b></div>
+<div class="grid" id="livreur" hidden></div>
+
+<h2>Comment ça marche</h2>
+<div class="grid steps">
+<div class="card"><span class="n">1</span><div><b>Commandez</b><p>Remplissez la demande ou écrivez-nous sur WhatsApp.</p></div></div>
+<div class="card"><span class="n">2</span><div><b>On récupère</b><p>Le livreur vous confirme le prix et l’heure d’arrivée.</p></div></div>
+<div class="card"><span class="n">3</span><div><b>On livre</b><p>Votre livreur peut vous envoyer sa position en direct sur WhatsApp pour suivre la course.</p></div></div>
+</div>
+
+<h2>Nos prestations</h2>
+<div class="grid">
+<div class="card"><b>📦 Colis et paquets</b><p>D’un point à un autre de la ville, en main propre.</p></div>
+<div class="card"><b>🍲 Repas</b><p>Récupérés au restaurant, livrés chauds.</p></div>
+<div class="card"><b>🛒 Courses</b><p>Vous donnez la liste, nous achetons et livrons.</p></div>
+<div class="card"><b>📄 Documents</b><p>Dossiers et courriers remis en toute sécurité.</p></div>
+</div>
+
+<h2>Nos tarifs</h2>
+<div class="card">
+<div class="row"><span>De 1 à 5 km</span><span class="price">1 000 FCFA</span></div>
+<div class="row"><span>De 6 à 11 km</span><span class="price">1 500 FCFA</span></div>
+<div class="row"><span>De 12 à 15 km</span><span class="price">2 000 FCFA</span></div>
+<div class="row"><span>Au-delà de 15 km</span><span class="price">À convenir</span></div>
+<div class="row"><span>Achat de courses</span><span class="price">+ 300 FCFA</span></div>
+<div class="row"><span>⚡ Option Express</span><span class="price">+ 500 FCFA</span></div>
+<div class="row"><span>🌙 À partir de 22h</span><span class="price">+ 500 FCFA</span></div>
+</div>
+<p class="note">Au-delà de 15 km, le tarif est convenu entre le client et le livreur avant le départ. Paiement : espèces, Orange Money, Moov Money ou Wave.</p>
+
+<h2 id="compte">Votre compte client</h2>
+<div class="card" id="formCompte">
+<p>Créez votre profil une fois : vos informations seront préremplies à chaque demande.</p>
+<label for="cNom">Nom complet</label>
+<input id="cNom" maxlength="60" autocomplete="name">
+<label for="cMail">Adresse e-mail</label>
+<input id="cMail" type="email" maxlength="100" autocomplete="email">
+<label for="cTel">Téléphone</label>
+<input id="cTel" type="tel" maxlength="20" autocomplete="tel" placeholder="Ex. : 70 00 00 00">
+<label for="cQuartier">Quartier</label>
+<input id="cQuartier" maxlength="80" autocomplete="address-level2">
+<label class="chk"><input type="checkbox" id="cOk"><span>J’accepte que mes informations soient utilisées pour traiter mes livraisons.</span></label>
+<p class="err" id="cErr" hidden></p>
+<br>
+<button class="btn g" id="cBtn" type="button">Créer mon compte</button>
+<p class="note">Aucun mot de passe n’est demandé. Vos informations restent sur votre téléphone et ne sont transmises que lorsque vous envoyez un message sur WhatsApp.</p>
+</div>
+<div class="card" id="cardProfil" hidden>
+<p class="ok" id="bienvenue"></p>
+<p id="resume"></p>
+<button class="btn o" id="cOut" type="button">Supprimer mon profil</button>
+</div>
+
+<h2 id="demande">Votre demande de livraison</h2>
+<div class="card">
+<label for="type">Que faut-il livrer ?</label>
+<select id="type"><option>Colis / paquet</option><option>Repas</option><option>Courses</option><option>Documents</option><option>Autre</option></select>
+<label for="depart">Adresse de ramassage</label>
+<input id="depart" maxlength="120" placeholder="Quartier, repère connu…">
+<button class="loc" type="button" data-cible="depart">📍 Utiliser ma position</button>
+<label for="arrivee">Adresse de livraison</label>
+<input id="arrivee" maxlength="120" placeholder="Quartier, repère connu…">
+<button class="loc" type="button" data-cible="arrivee">📍 Utiliser ma position</button>
+<p class="err" id="locErr" hidden></p>
+<label for="details">Détails</label>
+<textarea id="details" rows="3" maxlength="400" placeholder="Taille du colis, téléphone du destinataire…"></textarea>
+<label for="dist">Distance estimée</label>
+<select id="dist"><option value="1000">1 à 5 km – 1 000 FCFA</option><option value="1500">6 à 11 km – 1 500 FCFA</option><option value="2000">12 à 15 km – 2 000 FCFA</option><option value="0">Plus de 15 km – à convenir</option></select>
+<label class="chk"><input type="checkbox" id="express"><span>⚡ Express : course prioritaire (+ 500 FCFA)</span></label>
+<label for="quand">Programmer la livraison (facultatif)</label>
+<input id="quand" type="datetime-local">
+<label class="chk"><input type="checkbox" id="avance"><span>Le livreur avance l’achat, je le rembourse à la livraison</span></label>
+<div id="budgetBox" hidden><label for="budget">Budget d’achat (FCFA)</label><input id="budget" inputmode="numeric" maxlength="8"></div>
+<label for="promo">Code promo ou de parrainage</label>
+<input id="promo" maxlength="20" placeholder="Ex. : BIENVENUE">
+<p class="note" id="info"></p>
+<p>Total à payer : <span class="total" id="total"></span></p>
+<label>Mode de paiement</label>
+<div class="pays">
+<label><input type="radio" name="pay" value="Espèces" checked>💵 Espèces</label>
+<label><input type="radio" name="pay" value="Orange Money">🟠 Orange Money</label>
+<label><input type="radio" name="pay" value="Moov Money">🔵 Moov Money</label>
+<label><input type="radio" name="pay" value="Wave">🌊 Wave</label>
+</div>
+<div class="panel" id="panelPay" hidden>
+<p id="payTxt"></p>
+<a class="btn o" id="payBtn" href="#">Ouvrir le composeur</a>
+<button class="loc" id="copyUssd" type="button">📋 Copier le code</button>
+<p class="note">Si le composeur ne s’ouvre pas, copiez le code et collez-le dans l’application Téléphone.</p>
+<label for="ref">Référence de la transaction (reçue par SMS)</label>
+<input id="ref" maxlength="30" placeholder="Ex. : MP240101.1234.A12345">
+<p class="note">Payez avant ou après la course, puis collez ici la référence reçue par SMS : elle sera jointe à votre message WhatsApp.</p>
+</div>
+<p class="err" id="err" hidden>Créez d’abord votre compte, puis indiquez les deux adresses.</p>
+<br>
+<button class="btn g" id="envoyer" type="button">Envoyer sur WhatsApp</button>
+<p class="note">Ne communiquez jamais de code secret ou de mot de passe.</p>
+</div>
+
+<div class="card" id="histoCard" hidden><b>🕘 Mes dernières commandes</b><div id="histo"></div></div>
+
+<h2>Avis clients</h2>
+<div class="grid" id="temoins" hidden></div>
+<button class="btn o wam" type="button" data-m="Bonjour, je souhaite donner mon avis sur Bayiri livreur : ">⭐ Donner mon avis</button>
+
+<h2>Commerçants et restaurants</h2>
+<div class="card"><b>🏪 Formules sur mesure</b><p>Forfait semaine, livraisons régulières et tarif préférentiel pour les boutiques et restaurants.</p>
+<button class="btn g wam" type="button" data-m="Bonjour, je suis commerçant/restaurateur et je souhaite une formule de livraison ou un partenariat.">Devenir partenaire</button></div>
+<div class="grid" id="partenaires" hidden></div>
+
+<h2>Parrainage</h2>
+<div class="card"><p id="parrain"></p>
+<button class="btn o" id="share" type="button">📤 Partager le site</button></div>
+
+<h2>Questions fréquentes</h2>
+<details><summary>Quels sont les horaires ?</summary><p>Nous livrons de jour comme de nuit. À partir de 22h, comptez 500 FCFA de plus sur le tarif normal.</p></details>
+<details><summary>Quelles zones couvrez-vous ?</summary><p>Partout à Ouagadougou. Au-delà de 15 km, le tarif est convenu avant le départ.</p></details>
+<details><summary>Quels colis livrez-vous ?</summary><p>Toute sorte de colis : paquets, repas, courses, documents et autres.</p></details>
+<details><summary>Comment payer ?</summary><p>En espèces, Orange Money, Moov Money ou Wave.</p></details>
+<a class="wa" id="waFloat" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
+
+<footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="livreur.html">Espace livreur</a></footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+// À MODIFIER : votre numéro WhatsApp avec l'indicatif, sans + ni espaces (Burkina Faso = 226)
+var NUMERO = "22666912355";
+// À MODIFIER : numéros marchands qui reçoivent les paiements mobiles (format local, sans indicatif)
+var NUM_OM = "66912355";
+var NUM_MOOV = "72772429";
+var NUM_WAVE = "07015449";
+var KEY = "faso_profil";
+var $ = function (id) { return document.getElementById(id); };
+// Nettoie une saisie : retire caractères de contrôle et chevrons, limite la longueur
+function propre(s, max) { return String(s).replace(/[\u0000-\u0008\u000B-\u001F\u007F<>]/g, "").trim().slice(0, max || 200); }
+var dernierEnvoi = 0;
+function ouvrirWhatsApp(texte) {
+  var now = Date.now();
+  if (now - dernierEnvoi < 3000) return;
+  dernierEnvoi = now;
+  window.open("https://wa.me/" + NUMERO + "?text=" + encodeURIComponent(texte), "_blank", "noopener,noreferrer");
+}
+var profil = null;
+
+function lire() { try { var v = localStorage.getItem(KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function ecrire(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+function effacer() { try { localStorage.removeItem(KEY); } catch (e) {} }
+
+function afficher() {
+  var has = !!profil;
+  $("formCompte").hidden = has;
+  $("cardProfil").hidden = !has;
+  $("navCompte").textContent = has ? "Mon compte" : "Créer mon compte";
+  rendre();
+  if (has) {
+    $("bienvenue").textContent = "Bienvenue, " + profil.nom + " !";
+    $("resume").textContent = profil.mail + " · " + profil.tel + " · " + profil.quartier;
+    if (!$("arrivee").value) $("arrivee").value = profil.quartier;
+  }
+}
+
+$("cBtn").addEventListener("click", function () {
+  var nom = propre($("cNom").value, 60), mail = propre($("cMail").value, 100),
+      tel = propre($("cTel").value, 20), q = propre($("cQuartier").value, 80), e = $("cErr");
+  var mailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail);
+  var telOk = tel.replace(/[\s.-]/g, "").length >= 8;
+  var msg = !nom ? "Indiquez votre nom." : !mailOk ? "Adresse e-mail invalide." :
+            !telOk ? "Numéro de téléphone invalide." : !q ? "Indiquez votre quartier." :
+            !$("cOk").checked ? "Veuillez accepter pour continuer." : "";
+  if (msg) { e.textContent = msg; e.hidden = false; return; }
+  e.hidden = true;
+  profil = { nom: nom, mail: mail, tel: tel, quartier: q };
+  ecrire(profil);
+  afficher();
+  ouvrirWhatsApp("Bonjour, je viens de créer mon compte.\nNom : " + nom + "\nE-mail : " + mail + "\nTéléphone : " + tel + "\nQuartier : " + q);
+});
+
+$("cOut").addEventListener("click", function () {
+  effacer(); profil = null;
+  ["cNom", "cMail", "cTel", "cQuartier"].forEach(function (i) { $(i).value = ""; });
+  $("cOk").checked = false; afficher();
+});
+
+// ---- Prix et paiement mobile ----
+function dateCmd() { var v = $("quand").value, d = v ? new Date(v) : new Date(); return isNaN(d) ? new Date() : d; }
+function nuit() { var h = dateCmd().getHours(); return h >= 22 || h < 6; }
+function codeParrain() { return profil ? "BYR-" + profil.tel.replace(/[^0-9]/g, "").slice(-4) : ""; }
+function reduc() {
+  var c = propre($("promo").value, 20).toUpperCase();
+  if (PROMOS[c]) return PROMOS[c];
+  return (/^BYR-[0-9]{4}$/.test(c) && c !== codeParrain()) ? 300 : 0;
+}
+function montant() {
+  var base = parseInt($("dist").value, 10) || 0;
+  if (!base) return 0;
+  var m = base + ($("type").value === "Courses" ? 300 : 0) + ($("express").checked ? 500 : 0) + (nuit() ? 500 : 0) - reduc();
+  return Math.max(m, 500);
+}
+function modePay() { return document.querySelector('input[name="pay"]:checked').value; }
+function fcfa(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
+function majPaiement() {
+  var m = montant(), mode = modePay();
+  $("total").textContent = m ? fcfa(m) : "à convenir";
+  $("budgetBox").hidden = !$("avance").checked;
+  var inf = [];
+  if (nuit()) inf.push("Supplément nuit : +500 FCFA");
+  if (reduc()) inf.push("Code appliqué : -" + reduc() + " FCFA");
+  $("info").textContent = inf.join(" · ");
+  var panel = $("panelPay");
+  panel.hidden = mode === "Espèces";
+  if (panel.hidden) return;
+  var om = mode === "Orange Money", wave = mode === "Wave", num = om ? NUM_OM : wave ? NUM_WAVE : NUM_MOOV;
+  $("payTxt").textContent = (m ? "Envoyez " + fcfa(m) : "Envoyez le montant convenu") + " par " + mode + " au " + num +
+    (wave ? ". Ouvrez l’application Wave, choisissez « Envoyer », saisissez ce numéro puis le montant." : ". Dans le composeur, choisissez « Transfert d’argent », saisissez ce numéro puis le montant.");
+  // *144# = Orange Money, *555# = Moov Money (le # doit être encodé en %23)
+  $("payBtn").hidden = wave; $("copyUssd").hidden = wave; $("copyUssd").setAttribute("data-c", om ? "*144#" : "*555#"); $("copyUssd").textContent = "📋 Copier " + (om ? "*144#" : "*555#");
+  $("payBtn").href = "tel:" + (om ? "*144" : "*555") + "%23";
+  $("payBtn").textContent = "📞 Ouvrir " + mode + (om ? " (*144#)" : " (*555#)");
+}
+$("dist").addEventListener("change", majPaiement);
+$("type").addEventListener("change", majPaiement);
+Array.prototype.forEach.call(document.querySelectorAll('input[name="pay"]'), function (r) { r.addEventListener("change", majPaiement); });
+
+// ---- Localisation ----
+var positions = { depart: "", arrivee: "" };
+["depart", "arrivee"].forEach(function (id) {
+  $(id).addEventListener("input", function () { positions[id] = ""; });
+});
+Array.prototype.forEach.call(document.querySelectorAll(".loc"), function (b) {
+  b.addEventListener("click", function () {
+    var cible = b.getAttribute("data-cible"), e = $("locErr");
+    if (!navigator.geolocation) { e.textContent = "La localisation n’est pas disponible sur cet appareil."; e.hidden = false; return; }
+    e.hidden = true; b.textContent = "⏳ Recherche de votre position…";
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var lat = p.coords.latitude.toFixed(6), lng = p.coords.longitude.toFixed(6);
+      positions[cible] = "https://www.google.com/maps?q=" + lat + "," + lng;
+      $(cible).value = "Ma position actuelle (GPS)";
+      b.textContent = "✅ Position enregistrée";
+    }, function () {
+      b.textContent = "📍 Utiliser ma position";
+      e.textContent = "Position impossible à obtenir : autorisez la localisation dans votre navigateur ou saisissez l’adresse.";
+      e.hidden = false;
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
+});
+
+// ---- Contenu à compléter : avis, partenaires, livreur ----
+var NL = String.fromCharCode(10);
+var PROMOS = { BIENVENUE: 300 };
+var TEMOIGNAGES = []; // ex. : { nom: 'Awa', texte: 'Livraison rapide !' }
+var PARTENAIRES = []; // ex. : 'Restaurant Le Maquis'
+var LIVREUR = { nom: '', moto: '' }; // ex. : { nom: 'Issa', moto: 'Yamaha rouge' }
+var HK = 'bayiri_cmds';
+function lireH() { try { return JSON.parse(localStorage.getItem(HK)) || []; } catch (e) { return []; } }
+function sauverCmd(d, a) {
+  var h = lireH();
+  h.unshift({ d: d, a: a, t: $('type').value, n: propre($('details').value, 400), date: new Date().toLocaleDateString('fr-FR') });
+  try { localStorage.setItem(HK, JSON.stringify(h.slice(0, 5))); } catch (e) {}
+  rendre();
+}
+function cartes(id, arr, f) {
+  var e = $(id); e.textContent = '';
+  arr.forEach(function (x) { var c = document.createElement('div'); c.className = 'card'; c.textContent = f(x); e.appendChild(c); });
+  e.hidden = !arr.length;
+}
+function rendre() {
+  var h = lireH(), box = $('histo'); box.textContent = '';
+  $('histoCard').hidden = !h.length;
+  h.forEach(function (c) {
+    var r = document.createElement('div'); r.className = 'row';
+    var s = document.createElement('span'); s.textContent = c.date + ' · ' + c.t + ' · ' + c.d + ' → ' + c.a;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'loc'; b.textContent = 'Recommander';
+    b.addEventListener('click', function () {
+      $('depart').value = c.d; $('arrivee').value = c.a; $('type').value = c.t; $('details').value = c.n;
+      positions.depart = ''; positions.arrivee = ''; majPaiement(); location.hash = 'demande';
+    });
+    r.appendChild(s); r.appendChild(b); box.appendChild(r);
+  });
+  cartes('temoins', TEMOIGNAGES, function (x) { return '« ' + x.texte + ' » – ' + x.nom; });
+  cartes('partenaires', PARTENAIRES, function (x) { return '🤝 ' + x; });
+  cartes('livreur', LIVREUR.nom ? [LIVREUR] : [], function (x) { return '🛵 Votre livreur : ' + x.nom + (x.moto ? ' · ' + x.moto : ''); });
+  $('parrain').textContent = profil ? 'Votre code : ' + codeParrain() + '. Chaque ami qui l’utilise gagne 300 FCFA, et vous gagnez une course offerte.' : 'Créez votre compte pour obtenir votre code de parrainage : vos amis gagnent 300 FCFA, vous gagnez une course offerte.';
+}
+function extrasMsg() {
+  var s = '';
+  if ($('express').checked) s += NL + 'Option : Express';
+  if ($('quand').value) s += NL + 'Programmée : ' + $('quand').value.replace('T', ' à ');
+  if ($('avance').checked) s += NL + 'Achat avancé par le livreur, budget : ' + (propre($('budget').value, 10) || 'à préciser');
+  if (reduc()) s += NL + 'Code : ' + propre($('promo').value, 20).toUpperCase();
+  return s;
+}
+['express', 'quand', 'promo', 'avance'].forEach(function (i) {
+  $(i).addEventListener('input', majPaiement); $(i).addEventListener('change', majPaiement);
+});
+$('waFloat').href = 'https://wa.me/' + NUMERO;
+Array.prototype.forEach.call(document.querySelectorAll('.wam'), function (b) {
+  b.addEventListener('click', function () { ouvrirWhatsApp(b.getAttribute('data-m')); });
+});
+$('share').addEventListener('click', function () {
+  var t = 'Bayiri livreur : livraison rapide à moto, prix annoncé d’avance !' + (profil ? ' Mon code : ' + codeParrain() + '.' : '') + ' ' + location.href;
+  if (navigator.share) { navigator.share({ text: t }).catch(function () {}); }
+  else { window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener,noreferrer'); }
+});
+
+function cloud(d, a, msg) {
+  if (!db || !auth || !profil) return;
+  auth.signInAnonymously().then(function () {
+    return db.collection("commandes").add({ nom: profil.nom, tel: profil.tel, type: $("type").value, depart: d, arrivee: a, posDepart: positions.depart, posArrivee: positions.arrivee, montant: montant(), paiement: modePay(), ref: propre($("ref").value, 30), details: propre($("details").value, 400), message: msg, statut: "nouvelle", payeConfirme: false, cree: firebase.firestore.FieldValue.serverTimestamp() });
+  }).catch(function (e) { console.error(e); });
+}
+$("copyUssd").addEventListener("click", function () {
+  var c = $("copyUssd").getAttribute("data-c"), b = $("copyUssd");
+  try { navigator.clipboard.writeText(c).then(function () { b.textContent = "✅ Code copié : collez-le dans le composeur"; }); } catch (e) { b.textContent = "Code : " + c; }
+});
+$("envoyer").addEventListener("click", function () {
+  var depart = propre($("depart").value, 120), arrivee = propre($("arrivee").value, 120);
+  if (!profil || !depart || !arrivee) { $("err").hidden = false; return; }
+  $("err").hidden = true;
+  var msg = "Bonjour, je souhaite une livraison.\nNom : " + profil.nom + "\nTéléphone : " + profil.tel +
+            "\nType : " + $("type").value + "\nRamassage : " + depart + (positions.depart ? "\nPosition ramassage : " + positions.depart : "") +
+            "\nLivraison : " + arrivee + (positions.arrivee ? "\nPosition livraison : " + positions.arrivee : "") +
+            "\nMontant : " + (montant() ? fcfa(montant()) : "à convenir") + "\nPaiement : " + modePay() +
+            (modePay() !== "Espèces" && propre($("ref").value, 30) ? "\nRéférence : " + propre($("ref").value, 30) : "") +
+            "\nDétails : " + propre($("details").value, 400) + extrasMsg();
+  sauverCmd(depart, arrivee);
+  cloud(depart, arrivee, msg);
+  ouvrirWhatsApp(msg);
+});
+
+profil = lire();
+afficher();
+majPaiement();
+</script>
+</body>
+</html>

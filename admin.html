@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Administration – Bayiri livreur</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+<nav><span>🛠️ Administration</span><a href="index.html">Voir le site</a></nav>
+<div class="card" id="msg" hidden></div>
+<div class="card" id="login" hidden>
+<label for="mail">E-mail administrateur</label><input id="mail" type="email" autocomplete="email">
+<label for="mdp">Mot de passe</label><input id="mdp" type="password" autocomplete="current-password">
+<p class="err" id="err" hidden></p>
+<button class="btn g" id="go" type="button">Se connecter</button>
+</div>
+<div id="panel" hidden>
+<div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button></div>
+<div class="grid" id="cmds"></div>
+<div class="grid" id="livs" hidden></div>
+<button class="btn o" id="out" type="button">Se déconnecter</button>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+var livreurs = [], cmds = [], unsubs = [], ouverts = {};
+function err(t) { $("err").textContent = t; $("err").hidden = !t; }
+function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function rendreC() {
+  var z = $("cmds"); z.textContent = "";
+  var n = cmds.filter(function (c) { return c.statut === "nouvelle"; }).length;
+  document.title = (n ? "(" + n + ") " : "") + "Administration – Bayiri livreur";
+  if (!cmds.length) z.appendChild(el("p", "", "Aucune commande pour le moment."));
+  var valides = livreurs.filter(function (l) { return l.statut === "valide"; });
+  cmds.forEach(function (c) {
+    var d = el("div", "card");
+    d.appendChild(el("b", "", quand(c.cree) + " · " + c.type + " · " + (c.montant ? c.montant + " FCFA" : "à convenir")));
+    d.appendChild(badge(c.statut));
+    var p = el("p", "", "Client : " + c.nom + " · "); var a = el("a", "", c.tel); a.href = telHref(c.tel); p.appendChild(a); d.appendChild(p);
+    d.appendChild(el("p", "", c.depart + " → " + c.arrivee));
+    if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Ramassage", c.posDepart));
+    if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Livraison", c.posArrivee));
+    if (c.details) d.appendChild(el("p", "", "Détails : " + c.details));
+    d.appendChild(el("p", "", "Paiement : " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ reçu" : " · non confirmé")));
+    d.appendChild(btn(c.payeConfirme ? "Annuler la confirmation du paiement" : "Paiement reçu sur mon numéro", "o", function () { c._ref.update({ payeConfirme: !c.payeConfirme }); }));
+    if (c.statut !== "livree" && c.statut !== "annulee") {
+      var s = el("select"); s.appendChild(new Option("— Choisir un livreur —", ""));
+      valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });
+      s.addEventListener("change", function () {
+        var l = valides.filter(function (x) { return x.id === s.value; })[0];
+        c._ref.update(l ? { livreurId: l.id, livreurNom: l.nom, statut: c.statut === "en_cours" ? "en_cours" : "assignee" } : { livreurId: firebase.firestore.FieldValue.delete(), livreurNom: firebase.firestore.FieldValue.delete(), statut: "nouvelle" });
+      });
+      d.appendChild(el("label", "", "Livreur")); d.appendChild(s);
+      d.appendChild(btn("Annuler la commande", "r", function () { c._ref.update({ statut: "annulee" }); }));
+    } else if (c.livreurNom) d.appendChild(el("p", "", "Livreur : " + c.livreurNom));
+    z.appendChild(d);
+  });
+}
+function rendreL() {
+  var z = $("livs"); z.textContent = "";
+  if (!livreurs.length) z.appendChild(el("p", "", "Aucun livreur inscrit."));
+  livreurs.forEach(function (l) {
+    var d = el("div", "card");
+    d.appendChild(el("b", "", l.nom + " · " + l.tel));
+    var s = el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "En attente" : "Refusé / suspendu"); d.appendChild(s);
+    d.appendChild(el("p", "", l.mail + " · " + l.moto));
+    d.appendChild(el("p", "", l.pieceType + " n° " + l.pieceNum));
+    var box = el("div"); box.hidden = !ouverts[l.id];
+    if (ouverts[l.id] && /^data:image\/jpeg;base64,/.test(l.pieceImg || "")) { var i = el("img", "pic"); i.src = l.pieceImg; i.alt = "Pièce d’identité"; box.appendChild(i); }
+    d.appendChild(btn(ouverts[l.id] ? "Masquer la pièce" : "Voir la pièce", "o", function () { ouverts[l.id] = !ouverts[l.id]; rendreL(); }));
+    d.appendChild(box);
+    if (l.statut !== "valide") d.appendChild(btn("Valider ce livreur", "g", function () { l._ref.update({ statut: "valide" }); }));
+    if (l.statut !== "refuse") d.appendChild(btn(l.statut === "valide" ? "Suspendre" : "Refuser", "r", function () { l._ref.update({ statut: "refuse" }); }));
+    z.appendChild(d);
+  });
+}
+function vue(c) { $("cmds").hidden = !c; $("livs").hidden = c; $("tC").className = c ? "on" : ""; $("tL").className = c ? "" : "on"; }
+function stop() { unsubs.forEach(function (f) { f(); }); unsubs = []; }
+if (!manque($("msg"))) {
+  $("tC").onclick = function () { vue(true); }; $("tL").onclick = function () { vue(false); };
+  $("out").onclick = function () { auth.signOut(); };
+  $("go").onclick = function () { err(""); auth.signInWithEmailAndPassword(propre($("mail").value, 100), $("mdp").value).catch(function () { err("E-mail ou mot de passe incorrect."); }); };
+  auth.onAuthStateChanged(function (u) {
+    stop(); $("panel").hidden = true; $("msg").hidden = true;
+    if (!u || u.isAnonymous) { $("login").hidden = false; return; }
+    db.collection("admins").doc(u.uid).get().then(function (d) {
+      if (!d.exists) { $("msg").textContent = "Ce compte n’a pas accès à l’administration."; $("msg").hidden = false; $("login").hidden = false; return; }
+      $("login").hidden = true; $("panel").hidden = false;
+      unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreL(); rendreC(); }));
+      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { cmds = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreC(); }));
+    }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
+  });
+}
+</script></body></html>
