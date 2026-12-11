@@ -23,6 +23,7 @@
 <div id="app" hidden>
 <p class="ok" id="hello"></p>
 <div class="card" id="statut" hidden></div>
+<a class="btn g" id="groupe" href="#" target="_blank" rel="noopener noreferrer" hidden>💬 Rejoindre le groupe WhatsApp</a>
 <div class="grid" id="liste"></div>
 <button class="btn o" id="out" type="button">Se déconnecter</button>
 </div>
@@ -84,6 +85,7 @@ function ecouter(u) {
       z.hidden = false; return;
     }
     z.textContent = "Vos courses assignées apparaissent ici."; z.hidden = false;
+    if (typeof GROUPE_WHATSAPP === "string" && GROUPE_WHATSAPP.indexOf("https://chat.whatsapp.com/") === 0) { $("groupe").href = GROUPE_WHATSAPP; $("groupe").hidden = false; }
     unsubC = db.collection("commandes").where("livreurId", "==", u.uid).onSnapshot(function (q) {
       l.textContent = "";
       var docs = q.docs.filter(function (x) { return x.data().statut !== "annulee"; });

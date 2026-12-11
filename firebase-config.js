@@ -5,6 +5,8 @@ var FIREBASE_CONFIG = {
   projectId: "bayiri-livraison",
   appId: "1:983459636377:web:fd2f4d8b25d968d8940408"
 };
+// Lien d’invitation du groupe WhatsApp des livreurs (WhatsApp > groupe > Inviter via un lien). Laissez vide pour le masquer.
+var GROUPE_WHATSAPP = "";
 var db = null, auth = null;
 try {
   if (FIREBASE_CONFIG.apiKey && window.firebase) {

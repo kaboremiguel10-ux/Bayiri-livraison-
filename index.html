@@ -243,6 +243,7 @@ $("cBtn").addEventListener("click", function () {
   e.hidden = true;
   profil = { nom: nom, mail: mail, tel: tel, quartier: q };
   ecrire(profil);
+  enregistrerClient();
   afficher();
   ouvrirWhatsApp("Bonjour, je viens de créer mon compte.\nNom : " + nom + "\nE-mail : " + mail + "\nTéléphone : " + tel + "\nQuartier : " + q);
 });
@@ -374,9 +375,18 @@ $('share').addEventListener('click', function () {
   else { window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener,noreferrer'); }
 });
 
+function saveClient(uid) {
+  if (!db || !profil) return;
+  db.collection("clients").doc(uid).set({ nom: profil.nom, mail: profil.mail, tel: profil.tel, quartier: profil.quartier, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) { console.error(e); });
+}
+function enregistrerClient() {
+  if (!db || !auth) return;
+  auth.signInAnonymously().then(function (c) { if (c && c.user) saveClient(c.user.uid); }).catch(function (e) { console.error(e); });
+}
 function cloud(d, a, msg) {
   if (!db || !auth || !profil) return;
-  auth.signInAnonymously().then(function () {
+  auth.signInAnonymously().then(function (c) {
+    if (c && c.user) saveClient(c.user.uid);
     return db.collection("commandes").add({ nom: profil.nom, tel: profil.tel, type: $("type").value, depart: d, arrivee: a, posDepart: positions.depart, posArrivee: positions.arrivee, montant: montant(), paiement: modePay(), ref: propre($("ref").value, 30), details: propre($("details").value, 400), message: msg, statut: "nouvelle", payeConfirme: false, cree: firebase.firestore.FieldValue.serverTimestamp() });
   }).catch(function (e) { console.error(e); });
 }

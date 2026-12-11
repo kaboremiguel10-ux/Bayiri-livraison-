@@ -11,10 +11,12 @@
 <button class="btn g" id="go" type="button">Se connecter</button>
 </div>
 <div id="panel" hidden>
-<div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button></div>
-<div class="grid" id="cmds"></div>
-<div class="grid" id="livs" hidden></div>
-<button class="btn o" id="out" type="button">Se déconnecter</button>
+<div class="tiles" id="tiles"></div>
+<div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button></div>
+<div id="vC"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
+<div id="vL" hidden><div class="grid" id="livs"></div></div>
+<div id="vK" hidden><input id="rech" placeholder="🔍 Chercher un client (nom, téléphone, quartier)"><div class="grid" id="clis" style="margin-top:10px"></div></div>
+<button class="btn o" id="out" type="button" style="margin-top:20px">Se déconnecter</button>
 </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -22,61 +24,108 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], cmds = [], unsubs = [], ouverts = {};
+var livreurs = [], cmds = [], clients = [], unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", NL = String.fromCharCode(10);
+var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["annulee", "Annulées"]];
 function err(t) { $("err").textContent = t; $("err").hidden = !t; }
 function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function waNum(t) { var d = String(t || "").replace(/[^0-9]/g, ""); return d.length === 8 ? "226" + d : d; }
+function dansFiltre(s) { return filtre === "toutes" || (filtre === "en_cours" ? (s === "assignee" || s === "en_cours") : s === filtre); }
+function tuile(n, label, o) { var d = el("div", "tile" + (o ? " o" : "")); d.appendChild(el("b", "", String(n))); d.appendChild(document.createTextNode(label)); return d; }
+function contact(d, tel) {
+  d.appendChild(lien("📞 Appeler", telHref(tel), "btn o sm"));
+  d.appendChild(lien("💬 WhatsApp", "https://wa.me/" + waNum(tel), "btn o sm"));
+}
+function rendreTout() {
+  var nv = cmds.filter(function (c) { return c.statut === "nouvelle"; }).length;
+  var ec = cmds.filter(function (c) { return c.statut === "assignee" || c.statut === "en_cours"; }).length;
+  var att = livreurs.filter(function (l) { return l.statut === "en_attente"; }).length;
+  var t = $("tiles"); t.textContent = "";
+  t.appendChild(tuile(nv, "Nouvelles commandes", nv > 0)); t.appendChild(tuile(ec, "Courses en cours"));
+  t.appendChild(tuile(att, "Livreurs à valider", att > 0)); t.appendChild(tuile(clients.length, "Clients inscrits"));
+  $("tC").textContent = "Commandes" + (nv ? " (" + nv + ")" : "");
+  $("tL").textContent = "Livreurs" + (att ? " (" + att + ")" : "");
+  $("tK").textContent = "Clients (" + clients.length + ")";
+  document.title = (nv ? "(" + nv + ") " : "") + "Administration – Bayiri livreur";
+  var ch = $("chips"); ch.textContent = "";
+  FILTRES.forEach(function (f) { var b = el("button", f[0] === filtre ? "on" : "", f[1]); b.type = "button"; b.addEventListener("click", function () { filtre = f[0]; rendreTout(); }); ch.appendChild(b); });
+  rendreC(); rendreL(); rendreK();
+}
 function rendreC() {
   var z = $("cmds"); z.textContent = "";
-  var n = cmds.filter(function (c) { return c.statut === "nouvelle"; }).length;
-  document.title = (n ? "(" + n + ") " : "") + "Administration – Bayiri livreur";
-  if (!cmds.length) z.appendChild(el("p", "", "Aucune commande pour le moment."));
+  var liste = cmds.filter(function (c) { return dansFiltre(c.statut); });
+  if (!liste.length) z.appendChild(el("p", "", "Aucune commande dans cette catégorie."));
   var valides = livreurs.filter(function (l) { return l.statut === "valide"; });
-  cmds.forEach(function (c) {
-    var d = el("div", "card");
-    d.appendChild(el("b", "", quand(c.cree) + " · " + c.type + " · " + (c.montant ? c.montant + " FCFA" : "à convenir")));
-    d.appendChild(badge(c.statut));
-    var p = el("p", "", "Client : " + c.nom + " · "); var a = el("a", "", c.tel); a.href = telHref(c.tel); p.appendChild(a); d.appendChild(p);
-    d.appendChild(el("p", "", c.depart + " → " + c.arrivee));
-    if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Ramassage", c.posDepart));
-    if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Livraison", c.posArrivee));
-    if (c.details) d.appendChild(el("p", "", "Détails : " + c.details));
-    d.appendChild(el("p", "", "Paiement : " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ reçu" : " · non confirmé")));
-    d.appendChild(btn(c.payeConfirme ? "Annuler la confirmation du paiement" : "Paiement reçu sur mon numéro", "o", function () { c._ref.update({ payeConfirme: !c.payeConfirme }); }));
+  liste.forEach(function (c) {
+    var d = el("div", "card st-" + c.statut);
+    d.appendChild(el("b", "", c.type + " · " + (c.montant ? c.montant + " FCFA" : "à convenir")));
+    d.appendChild(badge(c.statut)); d.appendChild(el("span", "note", " " + quand(c.cree)));
+    d.appendChild(el("p", "", "👤 " + c.nom));
+    d.appendChild(el("p", "", "📍 Ramassage : " + c.depart)); d.appendChild(el("p", "", "🏁 Livraison : " + c.arrivee));
+    if (carteUrl(c.posDepart)) d.appendChild(lien("Carte ramassage", c.posDepart, "btn o sm"));
+    if (carteUrl(c.posArrivee)) d.appendChild(lien("Carte livraison", c.posArrivee, "btn o sm"));
+    if (c.details) d.appendChild(el("p", "", "📝 " + c.details));
+    d.appendChild(el("p", "", "💰 " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ Paiement reçu" : " · ⏳ À confirmer")));
+    contact(d, c.tel);
     if (c.statut !== "livree" && c.statut !== "annulee") {
-      var s = el("select"); s.appendChild(new Option("— Choisir un livreur —", ""));
+      d.appendChild(el("label", "", "Assigner à un livreur"));
+      var s = el("select"); s.appendChild(new Option(valides.length ? "— Choisir un livreur —" : "Aucun livreur validé", ""));
       valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });
       s.addEventListener("change", function () {
         var l = valides.filter(function (x) { return x.id === s.value; })[0];
         c._ref.update(l ? { livreurId: l.id, livreurNom: l.nom, statut: c.statut === "en_cours" ? "en_cours" : "assignee" } : { livreurId: firebase.firestore.FieldValue.delete(), livreurNom: firebase.firestore.FieldValue.delete(), statut: "nouvelle" });
       });
-      d.appendChild(el("label", "", "Livreur")); d.appendChild(s);
-      d.appendChild(btn("Annuler la commande", "r", function () { c._ref.update({ statut: "annulee" }); }));
-    } else if (c.livreurNom) d.appendChild(el("p", "", "Livreur : " + c.livreurNom));
-    z.appendChild(d);
+      d.appendChild(s);
+    } else if (c.livreurNom) d.appendChild(el("p", "", "🛵 Livreur : " + c.livreurNom));
+    var a = el("div", "acts");
+    a.appendChild(btn(c.payeConfirme ? "↩ Paiement non reçu" : "✅ Paiement reçu", "g", function () { c._ref.update({ payeConfirme: !c.payeConfirme }); }));
+    a.appendChild(btn("📤 Au groupe", "o", function () {
+      var t = c.message || ("Livraison " + c.type + NL + c.depart + " → " + c.arrivee + NL + "Client : " + c.nom + " " + c.tel);
+      window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener,noreferrer");
+    }));
+    if (c.statut !== "livree" && c.statut !== "annulee") a.appendChild(btn("✖ Annuler", "r", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }); }));
+    d.appendChild(a); z.appendChild(d);
   });
 }
 function rendreL() {
   var z = $("livs"); z.textContent = "";
-  if (!livreurs.length) z.appendChild(el("p", "", "Aucun livreur inscrit."));
-  livreurs.forEach(function (l) {
+  if (!livreurs.length) z.appendChild(el("p", "", "Aucun livreur inscrit pour le moment. Envoyez-leur le lien de la page livreur."));
+  livreurs.slice().sort(function (a, b) { return (a.statut === "en_attente" ? 0 : 1) - (b.statut === "en_attente" ? 0 : 1); }).forEach(function (l) {
     var d = el("div", "card");
-    d.appendChild(el("b", "", l.nom + " · " + l.tel));
-    var s = el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "En attente" : "Refusé / suspendu"); d.appendChild(s);
-    d.appendChild(el("p", "", l.mail + " · " + l.moto));
-    d.appendChild(el("p", "", l.pieceType + " n° " + l.pieceNum));
-    var box = el("div"); box.hidden = !ouverts[l.id];
+    d.appendChild(el("b", "", l.nom));
+    d.appendChild(el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "À valider" : "Refusé / suspendu"));
+    d.appendChild(el("p", "", "🏍 " + l.moto)); d.appendChild(el("p", "", "✉ " + l.mail));
+    d.appendChild(el("p", "", "🪪 " + l.pieceType + " n° " + l.pieceNum));
+    contact(d, l.tel);
+    var box = el("div");
     if (ouverts[l.id] && /^data:image\/jpeg;base64,/.test(l.pieceImg || "")) { var i = el("img", "pic"); i.src = l.pieceImg; i.alt = "Pièce d’identité"; box.appendChild(i); }
-    d.appendChild(btn(ouverts[l.id] ? "Masquer la pièce" : "Voir la pièce", "o", function () { ouverts[l.id] = !ouverts[l.id]; rendreL(); }));
-    d.appendChild(box);
-    if (l.statut !== "valide") d.appendChild(btn("Valider ce livreur", "g", function () { l._ref.update({ statut: "valide" }); }));
-    if (l.statut !== "refuse") d.appendChild(btn(l.statut === "valide" ? "Suspendre" : "Refuser", "r", function () { l._ref.update({ statut: "refuse" }); }));
-    z.appendChild(d);
+    var a = el("div", "acts");
+    a.appendChild(btn(ouverts[l.id] ? "Masquer la pièce" : "🪪 Voir la pièce", "o", function () { ouverts[l.id] = !ouverts[l.id]; rendreL(); }));
+    if (l.statut !== "valide") a.appendChild(btn("✅ Valider", "g", function () { l._ref.update({ statut: "valide" }); }));
+    if (l.statut !== "refuse") a.appendChild(btn(l.statut === "valide" ? "⏸ Suspendre" : "✖ Refuser", "r", function () { l._ref.update({ statut: "refuse" }); }));
+    d.appendChild(a); d.appendChild(box); z.appendChild(d);
   });
 }
-function vue(c) { $("cmds").hidden = !c; $("livs").hidden = c; $("tC").className = c ? "on" : ""; $("tL").className = c ? "" : "on"; }
+function rendreK() {
+  var z = $("clis"); z.textContent = "";
+  var q = propre($("rech").value, 40).toLowerCase();
+  var liste = clients.filter(function (c) { return !q || (c.nom + " " + c.tel + " " + c.quartier + " " + c.mail).toLowerCase().indexOf(q) >= 0; });
+  if (!liste.length) z.appendChild(el("p", "", clients.length ? "Aucun résultat." : "Aucun client inscrit pour le moment."));
+  liste.forEach(function (c) {
+    var d = el("div", "card");
+    d.appendChild(el("b", "", c.nom)); d.appendChild(el("span", "note", " inscrit " + quand(c.cree)));
+    d.appendChild(el("p", "", "📍 " + c.quartier)); d.appendChild(el("p", "", "✉ " + c.mail));
+    contact(d, c.tel); z.appendChild(d);
+  });
+}
+function onglet(v) {
+  vue = v;
+  [["C", "tC", "vC"], ["L", "tL", "vL"], ["K", "tK", "vK"]].forEach(function (x) { $(x[1]).className = x[0] === v ? "on" : ""; $(x[2]).hidden = x[0] !== v; });
+}
 function stop() { unsubs.forEach(function (f) { f(); }); unsubs = []; }
+function doc(x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }
 if (!manque($("msg"))) {
-  $("tC").onclick = function () { vue(true); }; $("tL").onclick = function () { vue(false); };
+  $("tC").onclick = function () { onglet("C"); }; $("tL").onclick = function () { onglet("L"); }; $("tK").onclick = function () { onglet("K"); };
+  $("rech").addEventListener("input", rendreK);
   $("out").onclick = function () { auth.signOut(); };
   $("go").onclick = function () { err(""); auth.signInWithEmailAndPassword(propre($("mail").value, 100), $("mdp").value).catch(function () { err("E-mail ou mot de passe incorrect."); }); };
   auth.onAuthStateChanged(function (u) {
@@ -92,8 +141,9 @@ if (!manque($("msg"))) {
         m.hidden = false; $("login").hidden = true; return;
       }
       $("login").hidden = true; $("panel").hidden = false;
-      unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreL(); rendreC(); }));
-      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { cmds = s.docs.map(function (x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }); rendreC(); }));
+      unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(doc); rendreTout(); }));
+      unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }));
+      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { cmds = s.docs.map(doc); rendreTout(); }));
     }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
   });
 }
