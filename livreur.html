@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css"></head>
 <body><div class="wrap">
-<nav><span>🛵 Espace livreur</span><a class="horsapp" href="index.html">Retour au site</a></nav>
+<nav><span>🛵 Espace livreur</span></nav>
 <button class="btn o" id="installer" type="button" hidden style="margin-bottom:10px">📲 Installer l’application livreur</button>
 <div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 <div class="card" id="msg" hidden></div>
@@ -19,6 +19,7 @@
 <label for="pType">Type de pièce</label><select id="pType"><option>CNIB</option><option>Passeport</option><option>Permis de conduire</option></select>
 <label for="pNum">Numéro de la pièce</label><input id="pNum" maxlength="30">
 <label for="photo">Photo de la pièce</label><input id="photo" type="file" accept="image/*">
+<label for="selfie">Votre photo (visage visible)</label><input id="selfie" type="file" accept="image/*" capture="user">
 <label for="moto">Moto (marque, plaque)</label><input id="moto" maxlength="60">
 </div>
 <label for="mail">Adresse e-mail</label><input id="mail" type="email" maxlength="100" autocomplete="email">
@@ -29,13 +30,19 @@
 </div>
 <div id="app" hidden>
 <p class="ok" id="hello"></p>
+<div class="card" id="maPhoto"><b>📸 Ma photo</b><p>Vos clients la voient quand une course vous est assignée.</p>
+<img id="monAvatar" alt="" hidden style="width:96px;height:96px;object-fit:cover;border-radius:50%;display:block;margin:8px 0">
+<label for="newPhoto">Ajouter ou changer ma photo</label><input id="newPhoto" type="file" accept="image/*" capture="user">
+<p class="ok" id="photoMsg"></p></div>
 <div class="card" id="statut" hidden></div>
+<div class="card" id="gains" hidden></div>
 <a class="btn g" id="groupe" href="#" target="_blank" rel="noopener noreferrer" hidden>💬 Rejoindre le groupe WhatsApp</a>
 <div class="grid" id="liste"></div>
 <button class="btn o" id="out" type="button">Se déconnecter</button>
 </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
@@ -46,15 +53,15 @@ function mode(m) {
   up = m; $("up").hidden = !m; $("noteUp").hidden = !m; $("go").textContent = m ? "Créer mon compte" : "Se connecter";
   $("tIn").className = m ? "" : "on"; $("tUp").className = m ? "on" : ""; err("");
 }
-function compresser(f) {
+function compresser(f, max, q) {
   return new Promise(function (ok, ko) {
     var r = new FileReader();
     r.onload = function () {
       var i = new Image();
       i.onload = function () {
-        var k = Math.min(1, 900 / Math.max(i.width, i.height)), c = document.createElement("canvas");
+        var k = Math.min(1, (max || 900) / Math.max(i.width, i.height)), c = document.createElement("canvas");
         c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
-        c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", 0.7));
+        c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", q || 0.7));
       };
       i.onerror = ko; i.src = r.result;
     };
@@ -72,15 +79,55 @@ function mission(c, ref) {
   d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
   if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Position de ramassage", c.posDepart));
   if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Position de livraison", c.posArrivee));
-  var suite = c.statut === "assignee" ? ["en_cours", "Je prends en charge"] : c.statut === "en_cours" ? ["livree", "Marquer comme livrée"] : null;
-  if (suite) {
-    var b = el("button", "btn g", suite[1]); b.type = "button";
-    b.addEventListener("click", function () { ref.update({ statut: suite[0] }); });
-    d.appendChild(b);
+  if (c.statut === "en_cours" && c.codeHash) {
+    d.appendChild(el("label", "", "Code donné par le client à la remise"));
+    var ci = el("input"); ci.inputMode = "numeric"; ci.maxLength = 4; ci.placeholder = "4 chiffres"; d.appendChild(ci);
+    d.appendChild(el("label", "", "📷 Photo du colis livré"));
+    var ph = el("input"); ph.type = "file"; ph.accept = "image/*"; ph.setAttribute("capture", "environment"); d.appendChild(ph);
+    var er = el("p", "err", ""); er.hidden = true; d.appendChild(er);
+    var bb = el("button", "btn g", "✅ Confirmer la livraison"); bb.type = "button";
+    bb.addEventListener("click", function () {
+      var f = ph.files[0];
+      if (!f) { er.textContent = "Prenez d’abord la photo du colis livré."; er.hidden = false; return; }
+      bb.disabled = true; er.hidden = true;
+      sha(propre(ci.value, 4) + ":" + ref.id).then(function (h) {
+        if (h !== c.codeHash) { er.textContent = "Code incorrect. Demandez-le au client."; er.hidden = false; bb.disabled = false; return; }
+        return compresser(f).then(function (img) {
+          return db.collection("preuves").doc(ref.id).set({ livreurId: auth.currentUser.uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
+        }).then(function () { return ref.update({ statut: "livree", codeOk: true, preuve: true }); });
+      }).catch(function () { er.textContent = "Envoi impossible. Vérifiez votre connexion et réessayez."; er.hidden = false; bb.disabled = false; });
+    });
+    d.appendChild(bb);
+  } else {
+    var suite = c.statut === "assignee" ? ["en_cours", "Je prends en charge"] : c.statut === "en_cours" ? ["livree", "Marquer comme livrée"] : null;
+    if (suite) {
+      var b = el("button", "btn g", suite[1]); b.type = "button";
+      b.addEventListener("click", function () { ref.update({ statut: suite[0] }); });
+      d.appendChild(b);
+    }
   }
   return d;
 }
+var partLivreur = 70;
+function afficherGains(finies) {
+  var g = $("gains"); g.textContent = "";
+  var auj = new Date(new Date().setHours(0, 0, 0, 0)), sem = new Date(Date.now() - 7 * 864e5);
+  function somme(depuis) {
+    var m = finies.filter(function (x) { var c = x.data().cree; return !depuis || (c && c.toDate() >= depuis); });
+    return m.length + " course(s) · " + String(Math.round(m.reduce(function (s, x) { return s + (x.data().montant || 0); }, 0) * partLivreur / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA";
+  }
+  g.appendChild(el("b", "", "💰 Mes gains (" + partLivreur + " % de chaque course)"));
+  g.appendChild(el("p", "", "Aujourd’hui : " + somme(auj)));
+  g.appendChild(el("p", "", "7 derniers jours : " + somme(sem)));
+  g.appendChild(el("p", "", "Total : " + somme(null)));
+  g.hidden = false;
+}
 function ecouter(u) {
+  db.collection("photos").doc(u.uid).get().then(function (g) {
+    var a = $("monAvatar");
+    if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { a.src = g.data().img; a.hidden = false; }
+  }).catch(function () {});
+  db.collection("config").doc("tarifs").get().then(function (d) { if (d.exists && typeof d.data().partLivreur === "number") partLivreur = d.data().partLivreur; }).catch(function () {});
   unsubL = db.collection("livreurs").doc(u.uid).onSnapshot(function (s) {
     $("app").hidden = false; $("auth").hidden = true;
     var z = $("statut"), l = $("liste"); l.textContent = "";
@@ -100,6 +147,7 @@ function ecouter(u) {
       var nn = q.docs.map(function (x) { return x.data().note; }).filter(Boolean);
       if (nn.length) $("hello").textContent = "Bonjour " + d.nom + " ! ⭐ " + (nn.reduce(function (s, v) { return s + v; }, 0) / nn.length).toFixed(1).replace(".", ",") + "/5 (" + nn.length + " avis)";
       var actives = docs.filter(function (x) { return x.data().statut !== "livree"; }), finies = docs.filter(function (x) { return x.data().statut === "livree"; });
+      afficherGains(finies);
       z.hidden = actives.length > 0;
       actives.forEach(function (x) { l.appendChild(mission(x.data(), x.ref)); });
       if (finies.length) { var dt = el("details"); dt.appendChild(el("summary", "", "✅ Courses terminées (" + finies.length + ")")); finies.slice(0, 10).forEach(function (x) { dt.appendChild(mission(x.data(), x.ref)); }); l.appendChild(dt); }
@@ -109,15 +157,29 @@ function ecouter(u) {
 if (!manque($("msg"))) {
   $("tIn").onclick = function () { mode(false); }; $("tUp").onclick = function () { mode(true); };
   $("out").onclick = function () { auth.signOut(); };
+  $("newPhoto").addEventListener("change", function () {
+    var f = $("newPhoto").files[0], m = $("photoMsg");
+    if (!f || !auth.currentUser) return;
+    m.textContent = "Envoi…";
+    compresser(f, 320, 0.75).then(function (img) {
+      return db.collection("photos").doc(auth.currentUser.uid).set({ img: img, cree: firebase.firestore.FieldValue.serverTimestamp() }).then(function () {
+        $("monAvatar").src = img; $("monAvatar").hidden = false; m.textContent = "✅ Photo enregistrée.";
+      });
+    }).catch(function () { m.textContent = "Envoi impossible. Réessayez."; });
+  });
   $("go").onclick = function () {
     var mail = propre($("mail").value, 100), mdp = $("mdp").value; err("");
     if (!up) { auth.signInWithEmailAndPassword(mail, mdp).catch(function () { err("E-mail ou mot de passe incorrect."); }); return; }
-    var nom = propre($("nom").value, 60), tel = propre($("tel").value, 20), pn = propre($("pNum").value, 30), moto = propre($("moto").value, 60), f = $("photo").files[0];
-    if (!nom || tel.replace(/[^0-9]/g, "").length < 8 || !pn || !moto || !f || !mail || mdp.length < 6) { err("Remplissez tous les champs, y compris la photo de la pièce."); return; }
+    var nom = propre($("nom").value, 60), tel = propre($("tel").value, 20), pn = propre($("pNum").value, 30), moto = propre($("moto").value, 60), f = $("photo").files[0], sf = $("selfie").files[0];
+    if (!nom || tel.replace(/[^0-9]/g, "").length < 8 || !pn || !moto || !f || !sf || !mail || mdp.length < 6) { err("Remplissez tous les champs, y compris la photo de la pièce et votre photo."); return; }
     $("go").disabled = true;
-    compresser(f).then(function (img) {
+    Promise.all([compresser(f), compresser(sf, 320, 0.75)]).then(function (r) {
       return auth.createUserWithEmailAndPassword(mail, mdp).then(function (c) {
-        return db.collection("livreurs").doc(c.user.uid).set({ nom: nom, tel: tel, mail: mail, pieceType: $("pType").value, pieceNum: pn, pieceImg: img, moto: moto, statut: "en_attente", cree: firebase.firestore.FieldValue.serverTimestamp() });
+        var t = firebase.firestore.FieldValue.serverTimestamp();
+        return Promise.all([
+          db.collection("livreurs").doc(c.user.uid).set({ nom: nom, tel: tel, mail: mail, pieceType: $("pType").value, pieceNum: pn, pieceImg: r[0], moto: moto, statut: "en_attente", cree: t }),
+          db.collection("photos").doc(c.user.uid).set({ img: r[1], cree: t })
+        ]);
       });
     }).catch(function (e) {
       err(e.code === "auth/email-already-in-use" ? "Cet e-mail a déjà un compte." : e.code === "auth/weak-password" ? "Mot de passe trop court." : "Inscription impossible. Réessayez.");

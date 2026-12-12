@@ -256,10 +256,11 @@ h3.step:first-child{margin-top:0}
 </div>
 <a class="wa" id="waFloat" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
 
-<footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="livreur.html">Espace livreur</a> · <a href="conditions.html">Conditions et confidentialité</a></footer>
+<footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="conditions.html">Conditions et confidentialité</a></footer>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
@@ -618,8 +619,24 @@ function renderSuivi(snap) {
       });
       d.appendChild(pb);
     }
+    if (c.livreurId && (c.statut === "assignee" || c.statut === "en_cours")) {
+      var av = el2("img"); av.alt = ""; av.hidden = true; av.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;margin:6px 0";
+      d.appendChild(av);
+      db.collection("photos").doc(c.livreurId).get().then(function (g) {
+        if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { av.src = g.data().img; av.hidden = false; }
+      }).catch(function () {});
+    }
     if (c.livreurTel && (c.statut === "assignee" || c.statut === "en_cours")) {
       var a = el2("a", "btn o", "📞 " + (c.livreurNom || "Livreur") + " · " + c.livreurTel); a.href = "tel:" + String(c.livreurTel).replace(/[^0-9+]/g, ""); d.appendChild(a);
+    }
+    if (c.statut === "livree" && c.preuve) {
+      var pv = el2("div"), pbn = el2("button", "btn o", "📷 Voir la photo de livraison"); pbn.type = "button";
+      pbn.addEventListener("click", function () {
+        db.collection("preuves").doc(c._id).get().then(function (g) {
+          if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { var im = el2("img"); im.src = g.data().img; im.alt = "Photo du colis livré"; im.style.maxWidth = "100%"; im.style.borderRadius = "10px"; pv.textContent = ""; pv.appendChild(im); }
+        }).catch(dbg);
+      });
+      pv.appendChild(pbn); d.appendChild(pv);
     }
     if (c.statut === "livree") d.appendChild(c.note ? el2("p", "ok", "Merci pour votre avis : " + "★".repeat(c.note) + "☆".repeat(5 - c.note)) : avisForm(c));
     z.appendChild(d);
@@ -629,7 +646,11 @@ function suivre() {
   if (!db || !auth) return;
   auth.onAuthStateChanged(function (u) {
     if (unsubSuivi) { unsubSuivi(); unsubSuivi = null; }
-    if (!u || !u.isAnonymous) return;
+    if (u && !u.isAnonymous) {
+      db.collection("livreurs").doc(u.uid).get().then(function (d) { if (d.exists) location.replace("livreur.html"); }).catch(function () {});
+      return;
+    }
+    if (!u) return;
     unsubSuivi = db.collection("commandes").where("clientUid", "==", u.uid).onSnapshot(renderSuivi, dbg);
   });
 }

@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Administration – Bayiri livreur</title><meta name="robots" content="noindex">
+<title>Administration – Bayiri livreur</title>
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#1f7a4d">
 <link rel="manifest" href="manifest-admin.webmanifest">
 <link rel="apple-touch-icon" href="icon-admin-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="style.css"></head>
+<link rel="stylesheet" href="style.css">
+<style>.tabs{flex-wrap:wrap}.tabs button{flex:1 1 30%;font-size:.85rem;padding:9px 4px}</style>
+</head>
 <body><div class="wrap">
 <nav><span>🛠️ Administration</span><a class="horsapp" href="index.html">Voir le site</a></nav>
 <button class="btn o" id="installer" type="button" hidden style="margin-bottom:10px">📲 Installer l’application admin</button>
@@ -20,55 +23,104 @@
 <div id="panel" hidden>
 <button class="btn o" id="alerte" type="button" style="margin-bottom:10px">🔔 Activer les alertes de nouvelles commandes</button>
 <div class="tiles" id="tiles"></div>
-<div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button></div>
+<div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button><button id="tS" type="button">Stats</button><button id="tR" type="button">Réglages</button></div>
 <div id="vC"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
 <div id="vL" hidden><div class="grid" id="livs"></div></div>
 <div id="vK" hidden><input id="rech" placeholder="🔍 Chercher un client (nom, téléphone, quartier)"><div class="grid" id="clis" style="margin-top:10px"></div></div>
+<div id="vS" hidden>
+<div class="chips" id="perChips"></div>
+<div class="grid" id="stats"></div>
+<button class="btn o" id="expC" type="button" style="margin-top:12px">📥 Exporter les commandes (Excel)</button>
+<button class="btn o" id="expL" type="button">📥 Exporter le rapport des livreurs (Excel)</button>
+</div>
+<div id="vR" hidden>
+<div class="card"><b>💰 Tarifs (en FCFA)</b>
+<label for="t_d1">De 1 à 5 km</label><input id="t_d1" inputmode="numeric">
+<label for="t_d2">De 6 à 11 km</label><input id="t_d2" inputmode="numeric">
+<label for="t_d3">De 12 à 15 km</label><input id="t_d3" inputmode="numeric">
+<label for="t_courses">Supplément achat de courses</label><input id="t_courses" inputmode="numeric">
+<label for="t_express">Supplément Express</label><input id="t_express" inputmode="numeric">
+<label for="t_nuit">Supplément de nuit</label><input id="t_nuit" inputmode="numeric">
+<label for="t_nuitHeure">Début du supplément de nuit (heure, 0 à 23)</label><input id="t_nuitHeure" inputmode="numeric">
+<label for="t_partLivreur">Part reversée au livreur (%)</label><input id="t_partLivreur" inputmode="numeric">
+<button class="btn g" id="saveT" type="button">Enregistrer les tarifs</button>
+<p class="ok" id="saveMsg"></p>
+</div>
+<div class="card" style="margin-top:12px"><b>🎁 Codes promo</b>
+<p>Chaque numéro de téléphone ne peut utiliser un code qu’une seule fois.</p>
+<div id="codesListe"></div>
+<label for="c_code">Nouveau code (lettres et chiffres)</label><input id="c_code" maxlength="20" placeholder="BIENVENUE" autocapitalize="characters">
+<label for="c_montant">Réduction (FCFA)</label><input id="c_montant" inputmode="numeric" placeholder="300">
+<label for="c_fin">Valable jusqu’au (facultatif)</label><input id="c_fin" type="date">
+<p class="err" id="cErr" hidden></p>
+<button class="btn g" id="addC" type="button">Ajouter ou modifier le code</button>
+</div>
+</div>
 <button class="btn o" id="out" type="button" style="margin-top:20px">Se déconnecter</button>
 </div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], cmds = [], clients = [], unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", NL = String.fromCharCode(10), audioCtx = null, premier = true;
-var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["annulee", "Annulées"]];
+var livreurs = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
+var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
+var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
+var PERIODES = [["0", "Aujourd’hui"], ["7", "7 jours"], ["30", "30 jours"], ["all", "Tout"]];
 function err(t) { $("err").textContent = t; $("err").hidden = !t; }
 function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function waNum(t) { var d = String(t || "").replace(/[^0-9]/g, ""); return d.length === 8 ? "226" + d : d; }
+function dt(c) { return c.cree && c.cree.toDate ? c.cree.toDate() : new Date(); }
+function ouvert(c) { return !!c.probleme && !c.problemeResolu && c.statut !== "annulee"; }
+function dansFiltre(c) {
+  if (filtre === "toutes") return true;
+  if (filtre === "pb") return ouvert(c);
+  if (filtre === "en_cours") return c.statut === "assignee" || c.statut === "en_cours";
+  return c.statut === filtre;
+}
+function cle(k) { return cfg && typeof cfg[k] === "number" ? cfg[k] : DEF[k]; }
 function bip() {
   try { if (audioCtx) { var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.value = 880; g.gain.value = 0.25; o.start(); setTimeout(function () { o.stop(); }, 450); } } catch (e) {}
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
 }
-function alerte(c) {
+function alerte(titre, corps) {
   bip();
-  if (window.Notification && Notification.permission === "granted") { try { new Notification("🆕 Nouvelle commande", { body: c.type + " · " + c.depart + " → " + c.arrivee }); } catch (e) {} }
+  if (window.Notification && Notification.permission === "granted") { try { new Notification(titre, { body: corps }); } catch (e) {} }
 }
-function waNum(t) { var d = String(t || "").replace(/[^0-9]/g, ""); return d.length === 8 ? "226" + d : d; }
-function dansFiltre(s) { return filtre === "toutes" || (filtre === "en_cours" ? (s === "assignee" || s === "en_cours") : s === filtre); }
 function tuile(n, label, o) { var d = el("div", "tile" + (o ? " o" : "")); d.appendChild(el("b", "", String(n))); d.appendChild(document.createTextNode(label)); return d; }
 function contact(d, tel) {
   d.appendChild(lien("📞 Appeler", telHref(tel), "btn o sm"));
   d.appendChild(lien("💬 WhatsApp", "https://wa.me/" + waNum(tel), "btn o sm"));
 }
+function chips(zone, liste, courant, f) {
+  zone.textContent = "";
+  liste.forEach(function (x) { var b = el("button", x[0] === courant ? "on" : "", x[1]); b.type = "button"; b.addEventListener("click", function () { f(x[0]); }); zone.appendChild(b); });
+}
 function rendreTout() {
+  var auj = new Date(new Date().setHours(0, 0, 0, 0));
   var nv = cmds.filter(function (c) { return c.statut === "nouvelle"; }).length;
   var ec = cmds.filter(function (c) { return c.statut === "assignee" || c.statut === "en_cours"; }).length;
+  var pb = cmds.filter(ouvert).length;
   var att = livreurs.filter(function (l) { return l.statut === "en_attente"; }).length;
+  var li = cmds.filter(function (c) { return c.statut === "livree" && dt(c) >= auj; }).length;
   var t = $("tiles"); t.textContent = "";
   t.appendChild(tuile(nv, "Nouvelles commandes", nv > 0)); t.appendChild(tuile(ec, "Courses en cours"));
-  t.appendChild(tuile(att, "Livreurs à valider", att > 0)); t.appendChild(tuile(clients.length, "Clients inscrits"));
+  t.appendChild(tuile(pb, "Problèmes signalés", pb > 0)); t.appendChild(tuile(att, "Livreurs à valider", att > 0));
+  t.appendChild(tuile(li, "Livrées aujourd’hui")); t.appendChild(tuile(clients.length, "Clients inscrits"));
   $("tC").textContent = "Commandes" + (nv ? " (" + nv + ")" : "");
   $("tL").textContent = "Livreurs" + (att ? " (" + att + ")" : "");
   $("tK").textContent = "Clients (" + clients.length + ")";
-  document.title = (nv ? "(" + nv + ") " : "") + "Administration – Bayiri livreur";
-  var ch = $("chips"); ch.textContent = "";
-  FILTRES.forEach(function (f) { var b = el("button", f[0] === filtre ? "on" : "", f[1]); b.type = "button"; b.addEventListener("click", function () { filtre = f[0]; rendreTout(); }); ch.appendChild(b); });
-  rendreC(); rendreL(); rendreK();
+  document.title = (nv + pb ? "(" + (nv + pb) + ") " : "") + "Administration – Bayiri livreur";
+  chips($("chips"), FILTRES, filtre, function (v) { filtre = v; rendreTout(); });
+  chips($("perChips"), PERIODES, periode, function (v) { periode = v; rendreTout(); });
+  rendreC(); rendreL(); rendreK(); rendreS(); rendreR();
 }
 function rendreC() {
   var z = $("cmds"); z.textContent = "";
-  var liste = cmds.filter(function (c) { return dansFiltre(c.statut); });
+  var liste = cmds.filter(dansFiltre);
   if (!liste.length) z.appendChild(el("p", "", "Aucune commande dans cette catégorie."));
   var valides = livreurs.filter(function (l) { return l.statut === "valide"; });
   liste.forEach(function (c) {
@@ -86,9 +138,29 @@ function rendreC() {
       var dup = cmds.filter(function (x) { return x.promo === c.promo && t8(x.tel) === t8(c.tel); }).length > 1;
       d.appendChild(el("p", "", "🎁 Code " + c.promo + " (-" + (c.remise || 0) + " FCFA)" + (dup ? " · ⚠ déjà utilisé par ce numéro" : "")));
     }
+    if (c.probleme) {
+      var pr = el("p", "err", "⚠ Problème signalé par le client : " + c.probleme + (c.problemeResolu ? " (traité)" : ""));
+      d.appendChild(pr);
+      if (!c.problemeResolu) d.appendChild(btn("✔ Problème traité", "o", function () { c._ref.update({ problemeResolu: true }); }));
+    }
     if (c.note) d.appendChild(el("p", "", "⭐ Avis du client : " + c.note + "/5" + (c.avis ? " — " + c.avis : "")));
+    if (c.codeOk) d.appendChild(el("p", "ok", "✅ Livraison confirmée avec le code du client"));
+    if (c.preuve) {
+      var pv = el("div");
+      pv.appendChild(btn("📷 Voir la photo de livraison", "o", function () {
+        db.collection("preuves").doc(c.id).get().then(function (g) {
+          if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { var im = el("img", "pic"); im.src = g.data().img; im.alt = "Photo du colis livré"; pv.textContent = ""; pv.appendChild(im); }
+        });
+      }));
+      d.appendChild(pv);
+    }
     contact(d, c.tel);
     if (c.statut !== "livree" && c.statut !== "annulee") {
+      var kb = el("p", "ok", "");
+      d.appendChild(btn("🔑 Voir le code de livraison", "o", function () {
+        db.collection("codesLivraison").doc(c.id).get().then(function (g) { kb.textContent = g.exists ? "🔑 Code de livraison : " + g.data().code : "Code introuvable (ancienne commande)."; });
+      }));
+      d.appendChild(kb);
       d.appendChild(el("label", "", "Assigner à un livreur"));
       var s = el("select"); s.appendChild(new Option(valides.length ? "— Choisir un livreur —" : "Aucun livreur validé", ""));
       valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });
@@ -105,6 +177,7 @@ function rendreC() {
       window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener,noreferrer");
     }));
     if (c.statut !== "livree" && c.statut !== "annulee") a.appendChild(btn("✖ Annuler", "r", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }); }));
+    if (c.statut === "en_cours") a.appendChild(btn("✔ Marquer livrée", "o", function () { if (window.confirm("Marquer comme livrée sans code ?")) c._ref.update({ statut: "livree" }); }));
     d.appendChild(a); z.appendChild(d);
   });
 }
@@ -113,6 +186,7 @@ function rendreL() {
   if (!livreurs.length) z.appendChild(el("p", "", "Aucun livreur inscrit pour le moment. Envoyez-leur le lien de la page livreur."));
   livreurs.slice().sort(function (a, b) { return (a.statut === "en_attente" ? 0 : 1) - (b.statut === "en_attente" ? 0 : 1); }).forEach(function (l) {
     var d = el("div", "card");
+    if (/^data:image\/jpeg;base64,/.test(photosL[l.id] || "")) { var av = el("img"); av.src = photosL[l.id]; av.alt = ""; av.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;margin-bottom:6px"; d.appendChild(av); }
     d.appendChild(el("b", "", l.nom));
     d.appendChild(el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "À valider" : "Refusé / suspendu"));
     d.appendChild(el("p", "", "🏍 " + l.moto)); d.appendChild(el("p", "", "✉ " + l.mail));
@@ -141,21 +215,105 @@ function rendreK() {
     contact(d, c.tel); z.appendChild(d);
   });
 }
+function fc(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
+function debut() { return periode === "all" ? new Date(0) : periode === "0" ? new Date(new Date().setHours(0, 0, 0, 0)) : new Date(Date.now() - Number(periode) * 864e5); }
+function donneesStats() {
+  var liste = cmds.filter(function (c) { return dt(c) >= debut(); });
+  var liv = liste.filter(function (c) { return c.statut === "livree"; });
+  var ca = liv.reduce(function (s, c) { return s + (c.montant || 0); }, 0);
+  var part = cle("partLivreur");
+  var parLiv = livreurs.map(function (l) {
+    var m = liv.filter(function (c) { return c.livreurId === l.id; }), s = m.reduce(function (a, c) { return a + (c.montant || 0); }, 0);
+    var nn = m.filter(function (c) { return c.note; });
+    return { l: l, n: m.length, ca: s, du: s * part / 100, note: nn.length ? nn.reduce(function (a, c) { return a + c.note; }, 0) / nn.length : 0 };
+  }).filter(function (x) { return x.n > 0; });
+  return { liste: liste, liv: liv, ca: ca, part: part, parLiv: parLiv, du: parLiv.reduce(function (s, x) { return s + x.du; }, 0) };
+}
+function rendreS() {
+  var z = $("stats"); z.textContent = "";
+  var s = donneesStats();
+  var d = el("div", "card");
+  d.appendChild(el("b", "", "Résumé"));
+  d.appendChild(el("p", "", "Commandes : " + s.liste.length + " · Livrées : " + s.liv.length + " · Annulées : " + s.liste.filter(function (c) { return c.statut === "annulee"; }).length));
+  d.appendChild(el("p", "", "💰 Chiffre d’affaires (livrées) : " + fc(s.ca)));
+  d.appendChild(el("p", "", "🛵 À reverser aux livreurs (" + s.part + " %) : " + fc(s.du)));
+  d.appendChild(el("p", "ok", "✅ Reste pour vous : " + fc(s.ca - s.du)));
+  d.appendChild(el("p", "note", "Les courses « à convenir » comptent pour 0 tant que le montant n’est pas saisi."));
+  z.appendChild(d);
+  s.parLiv.forEach(function (x) {
+    var c = el("div", "card");
+    c.appendChild(el("b", "", x.l.nom));
+    c.appendChild(el("p", "", x.n + " livraison(s) · " + fc(x.ca) + " générés" + (x.note ? " · ⭐ " + x.note.toFixed(1).replace(".", ",") : "")));
+    c.appendChild(el("p", "ok", "À payer au livreur : " + fc(x.du)));
+    z.appendChild(c);
+  });
+  if (!s.parLiv.length) z.appendChild(el("p", "", "Aucune livraison terminée sur cette période."));
+}
+function telecharger(nom, lignes) {
+  var csv = "\ufeff" + lignes.map(function (l) { return l.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = nom;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function exporterCommandes() {
+  var l = [["Date", "Client", "Téléphone", "Type", "Ramassage", "Livraison", "Montant FCFA", "Paiement", "Paiement reçu", "Statut", "Livreur", "Code promo", "Remise FCFA", "Note client"]];
+  cmds.filter(function (c) { return dt(c) >= debut(); }).forEach(function (c) {
+    l.push([dt(c).toLocaleString("fr-FR"), c.nom, c.tel, c.type, c.depart, c.arrivee, c.montant || 0, c.paiement, c.payeConfirme ? "oui" : "non", c.statut, c.livreurNom || "", c.promo || "", c.remise || 0, c.note || ""]);
+  });
+  telecharger("commandes-bayiri.csv", l);
+}
+function exporterLivreurs() {
+  var s = donneesStats(), l = [["Livreur", "Téléphone", "Livraisons", "Chiffre généré FCFA", "Part livreur %", "À payer FCFA", "Note moyenne"]];
+  s.parLiv.forEach(function (x) { l.push([x.l.nom, x.l.tel, x.n, x.ca, s.part, Math.round(x.du), x.note ? x.note.toFixed(1) : ""]); });
+  telecharger("livreurs-bayiri.csv", l);
+}
+function remplirReglages() {
+  CLES.forEach(function (k) { var i = $("t_" + k); if (document.activeElement !== i) i.value = cle(k); });
+}
+function rendreR() {
+  var z = $("codesListe"); z.textContent = "";
+  if (!codes.length) { z.appendChild(el("p", "", "Aucun code pour le moment. Les clients ne peuvent donc pas en utiliser.")); z.appendChild(btn("Créer BIENVENUE (300 FCFA)", "o", function () { sauverCode("BIENVENUE", 300, ""); })); }
+  codes.forEach(function (c) {
+    var d = el("div", "sv");
+    var expire = c.fin && new Date().toISOString().slice(0, 10) > c.fin;
+    d.appendChild(el("b", "", c.id + " · -" + fc(c.montant || 0)));
+    d.appendChild(el("p", "", (c.fin ? "Jusqu’au " + c.fin : "Sans date de fin") + " · " + (expire ? "⏰ expiré" : c.actif === false ? "⏸ désactivé" : "✅ actif")));
+    var a = el("div", "acts");
+    a.appendChild(btn(c.actif === false ? "Activer" : "Désactiver", "o", function () { c._ref.update({ actif: c.actif === false }); }));
+    a.appendChild(btn("Supprimer", "r", function () { if (window.confirm("Supprimer le code " + c.id + " ?")) c._ref.delete(); }));
+    d.appendChild(a); z.appendChild(d);
+  });
+}
+function sauverCode(code, montant, fin) {
+  return db.collection("codes").doc(code).set({ montant: montant, actif: true, fin: fin || "" });
+}
 function onglet(v) {
   vue = v;
-  [["C", "tC", "vC"], ["L", "tL", "vL"], ["K", "tK", "vK"]].forEach(function (x) { $(x[1]).className = x[0] === v ? "on" : ""; $(x[2]).hidden = x[0] !== v; });
+  [["C", "tC", "vC"], ["L", "tL", "vL"], ["K", "tK", "vK"], ["S", "tS", "vS"], ["R", "tR", "vR"]].forEach(function (x) { $(x[1]).className = x[0] === v ? "on" : ""; $(x[2]).hidden = x[0] !== v; });
 }
 function erreurLecture(e) { var m = $("msg"); m.textContent = "Lecture impossible (" + (e && (e.code || e.message)) + "). Rechargez la page ; sinon vérifiez que les règles Firestore sont publiées."; m.hidden = false; }
 function stop() { unsubs.forEach(function (f) { f(); }); unsubs = []; premier = true; }
 function doc(x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }
 if (!manque($("msg"))) {
-  $("tC").onclick = function () { onglet("C"); }; $("tL").onclick = function () { onglet("L"); }; $("tK").onclick = function () { onglet("K"); };
+  [["tC", "C"], ["tL", "L"], ["tK", "K"], ["tS", "S"], ["tR", "R"]].forEach(function (x) { $(x[0]).onclick = function () { onglet(x[1]); }; });
   $("rech").addEventListener("input", rendreK);
+  $("expC").onclick = exporterCommandes; $("expL").onclick = exporterLivreurs;
   $("out").onclick = function () { auth.signOut(); };
   $("alerte").onclick = function () {
     try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
     if (window.Notification && Notification.permission === "default") Notification.requestPermission();
     bip(); $("alerte").textContent = "🔔 Alertes activées (gardez cette page ouverte)";
+  };
+  $("saveT").onclick = function () {
+    var o = {}, ok = true;
+    CLES.forEach(function (k) { var v = parseInt($("t_" + k).value, 10); if (isNaN(v) || v < 0) ok = false; o[k] = v; });
+    if (!ok || o.nuitHeure > 23 || o.partLivreur > 100) { $("saveMsg").textContent = "Vérifiez les nombres saisis."; return; }
+    db.collection("config").doc("tarifs").set(o).then(function () { $("saveMsg").textContent = "✅ Tarifs enregistrés : visibles tout de suite sur le site."; }).catch(function () { $("saveMsg").textContent = "Enregistrement impossible."; });
+  };
+  $("addC").onclick = function () {
+    var code = propre($("c_code").value, 20).toUpperCase(), m = parseInt($("c_montant").value, 10), e = $("cErr");
+    if (!/^[A-Z0-9]{3,20}$/.test(code) || code.indexOf("BYR") === 0 || !(m > 0)) { e.textContent = "Code de 3 à 20 lettres ou chiffres (sans BYR au début) et réduction en FCFA."; e.hidden = false; return; }
+    e.hidden = true;
+    sauverCode(code, m, $("c_fin").value).then(function () { $("c_code").value = ""; $("c_montant").value = ""; $("c_fin").value = ""; }).catch(function () { e.textContent = "Enregistrement impossible."; e.hidden = false; });
   };
   $("go").onclick = function () { err(""); auth.signInWithEmailAndPassword(propre($("mail").value, 100), $("mdp").value).catch(function () { err("E-mail ou mot de passe incorrect."); }); };
   auth.onAuthStateChanged(function (u) {
@@ -169,9 +327,19 @@ if (!manque($("msg"))) {
         m.hidden = false; $("login").hidden = true; return;
       }
       $("login").hidden = true; $("panel").hidden = false;
+      unsubs.push(db.collection("photos").onSnapshot(function (s) { photosL = {}; s.docs.forEach(function (x) { photosL[x.id] = x.data().img; }); rendreL(); }, erreurLecture));
       unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(doc); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
-      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { if (!premier) s.docChanges().forEach(function (ch) { if (ch.type === "added" && ch.doc.data().statut === "nouvelle") alerte(ch.doc.data()); }); premier = false; cmds = s.docs.map(doc); rendreTout(); }, erreurLecture));
+      unsubs.push(db.collection("codes").onSnapshot(function (s) { codes = s.docs.map(doc); rendreR(); }, erreurLecture));
+      unsubs.push(db.collection("config").doc("tarifs").onSnapshot(function (s) { cfg = s.exists ? s.data() : null; remplirReglages(); rendreTout(); }, erreurLecture));
+      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(500).onSnapshot(function (s) {
+        s.docChanges().forEach(function (ch) {
+          var x = ch.doc.data();
+          if (!premier && ch.type === "added" && x.statut === "nouvelle") alerte("🆕 Nouvelle commande", x.type + " · " + x.depart + " → " + x.arrivee);
+          if (x.probleme && lastProb[ch.doc.id] !== x.probleme) { if (!premier) alerte("⚠ Problème signalé", x.probleme); lastProb[ch.doc.id] = x.probleme; }
+        });
+        premier = false; cmds = s.docs.map(doc); rendreTout();
+      }, erreurLecture));
     }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
   });
 }
