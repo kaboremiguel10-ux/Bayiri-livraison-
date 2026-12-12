@@ -90,6 +90,8 @@ function ecouter(u) {
       l.textContent = "";
       var docs = q.docs.filter(function (x) { return x.data().statut !== "annulee"; });
       docs.sort(function (a, b) { return (b.data().cree ? b.data().cree.seconds : 9e9) - (a.data().cree ? a.data().cree.seconds : 9e9); });
+      var nn = q.docs.map(function (x) { return x.data().note; }).filter(Boolean);
+      if (nn.length) $("hello").textContent = "Bonjour " + d.nom + " ! ⭐ " + (nn.reduce(function (s, v) { return s + v; }, 0) / nn.length).toFixed(1).replace(".", ",") + "/5 (" + nn.length + " avis)";
       z.hidden = docs.length > 0;
       docs.forEach(function (x) { l.appendChild(mission(x.data(), x.ref)); });
     });

@@ -11,6 +11,7 @@
 <button class="btn g" id="go" type="button">Se connecter</button>
 </div>
 <div id="panel" hidden>
+<button class="btn o" id="alerte" type="button" style="margin-bottom:10px">🔔 Activer les alertes de nouvelles commandes</button>
 <div class="tiles" id="tiles"></div>
 <div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button></div>
 <div id="vC"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
@@ -24,10 +25,18 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], cmds = [], clients = [], unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", NL = String.fromCharCode(10);
+var livreurs = [], cmds = [], clients = [], unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", NL = String.fromCharCode(10), audioCtx = null, premier = true;
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["annulee", "Annulées"]];
 function err(t) { $("err").textContent = t; $("err").hidden = !t; }
 function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function bip() {
+  try { if (audioCtx) { var o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.value = 880; g.gain.value = 0.25; o.start(); setTimeout(function () { o.stop(); }, 450); } } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+function alerte(c) {
+  bip();
+  if (window.Notification && Notification.permission === "granted") { try { new Notification("🆕 Nouvelle commande", { body: c.type + " · " + c.depart + " → " + c.arrivee }); } catch (e) {} }
+}
 function waNum(t) { var d = String(t || "").replace(/[^0-9]/g, ""); return d.length === 8 ? "226" + d : d; }
 function dansFiltre(s) { return filtre === "toutes" || (filtre === "en_cours" ? (s === "assignee" || s === "en_cours") : s === filtre); }
 function tuile(n, label, o) { var d = el("div", "tile" + (o ? " o" : "")); d.appendChild(el("b", "", String(n))); d.appendChild(document.createTextNode(label)); return d; }
@@ -65,6 +74,7 @@ function rendreC() {
     if (carteUrl(c.posArrivee)) d.appendChild(lien("Carte livraison", c.posArrivee, "btn o sm"));
     if (c.details) d.appendChild(el("p", "", "📝 " + c.details));
     d.appendChild(el("p", "", "💰 " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ Paiement reçu" : " · ⏳ À confirmer")));
+    if (c.note) d.appendChild(el("p", "", "⭐ Avis du client : " + c.note + "/5" + (c.avis ? " — " + c.avis : "")));
     contact(d, c.tel);
     if (c.statut !== "livree" && c.statut !== "annulee") {
       d.appendChild(el("label", "", "Assigner à un livreur"));
@@ -72,7 +82,7 @@ function rendreC() {
       valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });
       s.addEventListener("change", function () {
         var l = valides.filter(function (x) { return x.id === s.value; })[0];
-        c._ref.update(l ? { livreurId: l.id, livreurNom: l.nom, statut: c.statut === "en_cours" ? "en_cours" : "assignee" } : { livreurId: firebase.firestore.FieldValue.delete(), livreurNom: firebase.firestore.FieldValue.delete(), statut: "nouvelle" });
+        c._ref.update(l ? { livreurId: l.id, livreurNom: l.nom, livreurTel: l.tel, statut: c.statut === "en_cours" ? "en_cours" : "assignee" } : { livreurId: firebase.firestore.FieldValue.delete(), livreurNom: firebase.firestore.FieldValue.delete(), livreurTel: firebase.firestore.FieldValue.delete(), statut: "nouvelle" });
       });
       d.appendChild(s);
     } else if (c.livreurNom) d.appendChild(el("p", "", "🛵 Livreur : " + c.livreurNom));
@@ -94,6 +104,8 @@ function rendreL() {
     d.appendChild(el("b", "", l.nom));
     d.appendChild(el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "À valider" : "Refusé / suspendu"));
     d.appendChild(el("p", "", "🏍 " + l.moto)); d.appendChild(el("p", "", "✉ " + l.mail));
+    var nn = cmds.filter(function (c) { return c.livreurId === l.id && c.note; });
+    if (nn.length) d.appendChild(el("p", "", "⭐ " + (nn.reduce(function (s, c) { return s + c.note; }, 0) / nn.length).toFixed(1).replace(".", ",") + "/5 (" + nn.length + " avis)"));
     d.appendChild(el("p", "", "🪪 " + l.pieceType + " n° " + l.pieceNum));
     contact(d, l.tel);
     var box = el("div");
@@ -121,12 +133,18 @@ function onglet(v) {
   vue = v;
   [["C", "tC", "vC"], ["L", "tL", "vL"], ["K", "tK", "vK"]].forEach(function (x) { $(x[1]).className = x[0] === v ? "on" : ""; $(x[2]).hidden = x[0] !== v; });
 }
-function stop() { unsubs.forEach(function (f) { f(); }); unsubs = []; }
+function erreurLecture(e) { var m = $("msg"); m.textContent = "Lecture impossible (" + (e && (e.code || e.message)) + "). Rechargez la page ; sinon vérifiez que les règles Firestore sont publiées."; m.hidden = false; }
+function stop() { unsubs.forEach(function (f) { f(); }); unsubs = []; premier = true; }
 function doc(x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }
 if (!manque($("msg"))) {
   $("tC").onclick = function () { onglet("C"); }; $("tL").onclick = function () { onglet("L"); }; $("tK").onclick = function () { onglet("K"); };
   $("rech").addEventListener("input", rendreK);
   $("out").onclick = function () { auth.signOut(); };
+  $("alerte").onclick = function () {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    if (window.Notification && Notification.permission === "default") Notification.requestPermission();
+    bip(); $("alerte").textContent = "🔔 Alertes activées (gardez cette page ouverte)";
+  };
   $("go").onclick = function () { err(""); auth.signInWithEmailAndPassword(propre($("mail").value, 100), $("mdp").value).catch(function () { err("E-mail ou mot de passe incorrect."); }); };
   auth.onAuthStateChanged(function (u) {
     stop(); $("panel").hidden = true; $("msg").hidden = true;
@@ -141,9 +159,9 @@ if (!manque($("msg"))) {
         m.hidden = false; $("login").hidden = true; return;
       }
       $("login").hidden = true; $("panel").hidden = false;
-      unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(doc); rendreTout(); }));
-      unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }));
-      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { cmds = s.docs.map(doc); rendreTout(); }));
+      unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(doc); rendreTout(); }, erreurLecture));
+      unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
+      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(100).onSnapshot(function (s) { if (!premier) s.docChanges().forEach(function (ch) { if (ch.type === "added" && ch.doc.data().statut === "nouvelle") alerte(ch.doc.data()); }); premier = false; cmds = s.docs.map(doc); rendreTout(); }, erreurLecture));
     }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
   });
 }
