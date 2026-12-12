@@ -81,6 +81,11 @@ function rendreC() {
     if (carteUrl(c.posArrivee)) d.appendChild(lien("Carte livraison", c.posArrivee, "btn o sm"));
     if (c.details) d.appendChild(el("p", "", "📝 " + c.details));
     d.appendChild(el("p", "", "💰 " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ Paiement reçu" : " · ⏳ À confirmer")));
+    if (c.promo) {
+      var t8 = function (t) { return String(t || "").replace(/[^0-9]/g, "").slice(-8); };
+      var dup = cmds.filter(function (x) { return x.promo === c.promo && t8(x.tel) === t8(c.tel); }).length > 1;
+      d.appendChild(el("p", "", "🎁 Code " + c.promo + " (-" + (c.remise || 0) + " FCFA)" + (dup ? " · ⚠ déjà utilisé par ce numéro" : "")));
+    }
     if (c.note) d.appendChild(el("p", "", "⭐ Avis du client : " + c.note + "/5" + (c.avis ? " — " + c.avis : "")));
     contact(d, c.tel);
     if (c.statut !== "livree" && c.statut !== "annulee") {

@@ -89,7 +89,7 @@ h3.step:first-child{margin-top:0}
 
 <div class="p2" hidden>
 <div class="slogan">« Vous restez tranquille, on s’occupe du reste. »</div>
-<div class="card"><b>🎁 Première livraison : code BIENVENUE = - 300 FCFA</b></div>
+<div class="card"><b>🎁 Première livraison : utilisez le code BIENVENUE (dans « Plus d’options »)</b></div>
 <div class="grid" id="livreur" hidden></div>
 </div>
 
@@ -115,6 +115,7 @@ h3.step:first-child{margin-top:0}
 <p class="err" id="cErr" hidden></p>
 <br>
 <button class="btn g" id="cBtn" type="button">Créer mon compte</button>
+<p class="note">En créant un compte, vous acceptez les <a href="conditions.html">conditions et la politique de confidentialité</a>.</p>
 <p class="note">Aucun mot de passe n’est demandé. Vos informations restent sur votre téléphone et ne sont transmises que lorsque vous envoyez un message sur WhatsApp.</p>
 </div>
 <div class="card" id="cardProfil" hidden>
@@ -158,13 +159,15 @@ h3.step:first-child{margin-top:0}
 </div>
 <p class="note" id="distInfo" hidden></p>
 <details class="opts"><summary>⚙️ Plus d’options : Express, programmer, code promo</summary>
-<label class="chk"><input type="checkbox" id="express"><span>⚡ Express : course prioritaire (+ 500 FCFA)</span></label>
+<label class="chk"><input type="checkbox" id="express"><span>⚡ Express : course prioritaire (<span data-t="express" data-f="plus">+ 500 FCFA</span>)</span></label>
 <label for="quand">Programmer la livraison</label>
 <input id="quand" type="datetime-local">
 <label class="chk"><input type="checkbox" id="avance"><span>Le livreur avance l’achat, je le rembourse à la livraison</span></label>
 <div id="budgetBox" hidden><label for="budget">Budget d’achat (FCFA)</label><input id="budget" inputmode="numeric" maxlength="8"></div>
 <label for="promo">Code promo ou de parrainage</label>
 <input id="promo" maxlength="20" placeholder="Ex. : BIENVENUE">
+<button class="btn o" id="promoBtn" type="button" style="margin-top:8px">Appliquer le code</button>
+<p class="note" id="promoMsg"></p>
 </details>
 <p class="err" id="err2" hidden>Indiquez l’adresse de ramassage et l’adresse de livraison.</p>
 <div class="nav2"><button class="btn o" id="b2" type="button">← Retour</button><button class="btn g" id="n2" type="button">Continuer →</button></div>
@@ -219,13 +222,13 @@ h3.step:first-child{margin-top:0}
 
 <h2>Nos tarifs</h2>
 <div class="card">
-<div class="row"><span>De 1 à 5 km</span><span class="price">1 000 FCFA</span></div>
-<div class="row"><span>De 6 à 11 km</span><span class="price">1 500 FCFA</span></div>
-<div class="row"><span>De 12 à 15 km</span><span class="price">2 000 FCFA</span></div>
+<div class="row"><span>De 1 à 5 km</span><span class="price" data-t="d1">1 000 FCFA</span></div>
+<div class="row"><span>De 6 à 11 km</span><span class="price" data-t="d2">1 500 FCFA</span></div>
+<div class="row"><span>De 12 à 15 km</span><span class="price" data-t="d3">2 000 FCFA</span></div>
 <div class="row"><span>Au-delà de 15 km</span><span class="price">À convenir</span></div>
-<div class="row"><span>Achat de courses</span><span class="price">+ 300 FCFA</span></div>
-<div class="row"><span>⚡ Option Express</span><span class="price">+ 500 FCFA</span></div>
-<div class="row"><span>🌙 À partir de 22h</span><span class="price">+ 500 FCFA</span></div>
+<div class="row"><span>Achat de courses</span><span class="price" data-t="courses" data-f="plus">+ 300 FCFA</span></div>
+<div class="row"><span>⚡ Option Express</span><span class="price" data-t="express" data-f="plus">+ 500 FCFA</span></div>
+<div class="row"><span>🌙 À partir de <b data-t="nuitHeure">22h</b></span><span class="price" data-t="nuit" data-f="plus">+ 500 FCFA</span></div>
 </div>
 <p class="note">Au-delà de 15 km, le tarif est convenu entre le client et le livreur avant le départ. Paiement : espèces, Orange Money, Moov Money ou Wave.</p>
 
@@ -244,7 +247,7 @@ h3.step:first-child{margin-top:0}
 <button class="btn o" id="share" type="button">📤 Partager le site</button></div>
 
 <h2>Questions fréquentes</h2>
-<details><summary>Quels sont les horaires ?</summary><p>Nous livrons de jour comme de nuit. À partir de 22h, comptez 500 FCFA de plus sur le tarif normal.</p></details>
+<details><summary>Quels sont les horaires ?</summary><p>Nous livrons de jour comme de nuit. À partir de <span data-t="nuitHeure">22h</span>, comptez <span data-t="nuit">500 FCFA</span> de plus sur le tarif normal.</p></details>
 <details><summary>Quelles zones couvrez-vous ?</summary><p>Partout à Ouagadougou. Au-delà de 15 km, le tarif est convenu avant le départ.</p></details>
 <details><summary>Quels colis livrez-vous ?</summary><p>Toute sorte de colis : paquets, repas, courses, documents et autres.</p></details>
 <details id="faqInstall"><summary>Comment installer l’application ?</summary><p>iPhone : bouton Partager, puis « Sur l’écran d’accueil ». Android : menu ⋮, puis « Installer l’application ».</p></details>
@@ -253,7 +256,7 @@ h3.step:first-child{margin-top:0}
 </div>
 <a class="wa" id="waFloat" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
 
-<footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="livreur.html">Espace livreur</a></footer>
+<footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="livreur.html">Espace livreur</a> · <a href="conditions.html">Conditions et confidentialité</a></footer>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -323,17 +326,39 @@ $("cOut").addEventListener("click", function () {
 
 // ---- Prix et paiement mobile ----
 function dateCmd() { var v = $("quand").value, d = v ? new Date(v) : new Date(); return isNaN(d) ? new Date() : d; }
-function nuit() { var h = dateCmd().getHours(); return h >= 22 || h < 6; }
+var cfg = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22 };
+function appliquerTarifs() {
+  var o = $("dist").options, bt = document.querySelectorAll('.choix[data-for="dist"] button');
+  [["d1", "1 à 5 km"], ["d2", "6 à 11 km"], ["d3", "12 à 15 km"]].forEach(function (x, i) {
+    var v = String(cfg[x[0]]); o[i].value = v; o[i].textContent = x[1] + " – " + fcfa(cfg[x[0]]);
+    bt[i].setAttribute("data-v", v); bt[i].querySelector("small").textContent = fcfa(cfg[x[0]]);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (e) {
+    var k = e.getAttribute("data-t");
+    e.textContent = k === "nuitHeure" ? cfg[k] + "h" : (e.getAttribute("data-f") === "plus" ? "+ " : "") + fcfa(cfg[k]);
+  });
+  majPaiement();
+}
+function chargerTarifs() {
+  if (!db) return;
+  db.collection("config").doc("tarifs").get().then(function (d) {
+    if (!d.exists) return;
+    var x = d.data();
+    ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure"].forEach(function (k) { if (typeof x[k] === "number") cfg[k] = x[k]; });
+    appliquerTarifs();
+  }).catch(function () {});
+}
+function nuit() { var h = dateCmd().getHours(); return h >= cfg.nuitHeure || h < 6; }
 function codeParrain() { return profil ? "BYR-" + profil.tel.replace(/[^0-9]/g, "").slice(-4) : ""; }
+var promoOk = "", promoVal = 0;
 function reduc() {
   var c = propre($("promo").value, 20).toUpperCase();
-  if (PROMOS[c]) return PROMOS[c];
-  return (/^BYR-[0-9]{4}$/.test(c) && c !== codeParrain()) ? 300 : 0;
+  return (c && c === promoOk) ? promoVal : 0;
 }
 function montant() {
   var base = parseInt($("dist").value, 10) || 0;
   if (!base) return 0;
-  var m = base + ($("type").value === "Courses" ? 300 : 0) + ($("express").checked ? 500 : 0) + (nuit() ? 500 : 0) - reduc();
+  var m = base + ($("type").value === "Courses" ? cfg.courses : 0) + ($("express").checked ? cfg.express : 0) + (nuit() ? cfg.nuit : 0) - reduc();
   return Math.max(m, 500);
 }
 function modePay() { return document.querySelector('input[name="pay"]:checked').value; }
@@ -344,7 +369,7 @@ function majPaiement() {
   $("total").textContent = m ? fcfa(m) : "à convenir";
   $("budgetBox").hidden = !$("avance").checked;
   var inf = [];
-  if (nuit()) inf.push("Supplément nuit : +500 FCFA");
+  if (nuit()) inf.push("Supplément nuit : +" + fcfa(cfg.nuit));
   if (reduc()) inf.push("Code appliqué : -" + reduc() + " FCFA");
   $("info").textContent = inf.join(" · ");
   var panel = $("panelPay");
@@ -464,9 +489,19 @@ function enregistrerClient() {
 }
 function cloud(d, a, msg) {
   if (!db || !auth || !profil) return;
+  var code = reduc() ? promoOk : "", remise = code ? promoVal : 0, total = montant();
+  var codeLiv = (function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); })();
+  var type = $("type").value, pay = modePay(), ref = propre($("ref").value, 30), det = propre($("details").value, 400), pd = positions.depart, pa = positions.arrivee;
   auth.signInAnonymously().then(function (c) {
     if (c && c.user) saveClient(c.user.uid);
-    return db.collection("commandes").add({ clientUid: c.user.uid, nom: profil.nom, tel: profil.tel, type: $("type").value, depart: d, arrivee: a, posDepart: positions.depart, posArrivee: positions.arrivee, montant: montant(), paiement: modePay(), ref: propre($("ref").value, 30), details: propre($("details").value, 400), message: msg, statut: "nouvelle", payeConfirme: false, cree: firebase.firestore.FieldValue.serverTimestamp() });
+    if (code) db.collection("promos_utilises").doc(cleCode(code)).set({ code: code, tel: String(profil.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
+    var cmd = db.collection("commandes").doc();
+    return sha(codeLiv + ":" + cmd.id).then(function (h) {
+      var b = db.batch();
+      b.set(cmd, { clientUid: c.user.uid, promo: code, remise: remise, nom: profil.nom, tel: profil.tel, type: type, depart: d, arrivee: a, posDepart: pd, posArrivee: pa, montant: total, paiement: pay, ref: ref, details: det, message: msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
+      b.set(db.collection("codesLivraison").doc(cmd.id), { clientUid: c.user.uid, code: codeLiv });
+      return b.commit();
+    });
   }).catch(function (e) { dbg(e); });
 }
 $("copyUssd").addEventListener("click", function () {
@@ -485,6 +520,7 @@ $("envoyer").addEventListener("click", function () {
             "\nDétails : " + propre($("details").value, 400) + extrasMsg();
   sauverCmd(depart, arrivee);
   cloud(depart, arrivee, msg);
+  resetPromo();
   ouvrirWhatsApp(msg);
 });
 
@@ -514,7 +550,7 @@ function autoDist() {
   var a = coords.depart, b = coords.arrivee, i = $("distInfo");
   if (!a || !b) { i.hidden = true; return; }
   var d = km(a, b) * 1.3;
-  $("dist").value = d <= 5 ? "1000" : d <= 11 ? "1500" : d <= 15 ? "2000" : "0";
+  $("dist").value = d <= 5 ? String(cfg.d1) : d <= 11 ? String(cfg.d2) : d <= 15 ? String(cfg.d3) : "0";
   i.textContent = "📏 Distance estimée : environ " + d.toFixed(1).replace(".", ",") + " km (calculée automatiquement, vous pouvez la modifier).";
   i.hidden = false; majPaiement();
 }
@@ -551,7 +587,7 @@ function avisForm(c) {
 }
 function renderSuivi(snap) {
   var z = $("suivi"); z.textContent = "";
-  var docs = snap.docs.map(function (x) { var o = x.data(); o._ref = x.ref; return o; })
+  var docs = snap.docs.map(function (x) { var o = x.data(); o._ref = x.ref; o._id = x.id; return o; })
     .sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }).slice(0, 4);
   $("suiviCard").hidden = !docs.length;
   docs.forEach(function (c) {
@@ -564,6 +600,24 @@ function renderSuivi(snap) {
     }
     var suite = (c.statut === "assignee" || c.statut === "en_cours") && c.livreurNom ? " : " + c.livreurNom : "";
     d.appendChild(el2("p", "", (TXT[c.statut] || c.statut) + suite));
+    if (c.statut !== "livree" && c.statut !== "annulee") {
+      var pc = el2("p", "ok", "🔑 Code de livraison : …"); d.appendChild(pc);
+      db.collection("codesLivraison").doc(c._id).get().then(function (g) { if (g.exists) pc.textContent = "🔑 Code de livraison : " + g.data().code + " — donnez-le au livreur quand vous recevez le colis."; else pc.hidden = true; }).catch(function () { pc.hidden = true; });
+    }
+    if (c.statut === "nouvelle") {
+      var an = el2("button", "btn r", "Annuler la commande"); an.type = "button";
+      an.addEventListener("click", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }).catch(dbg); });
+      d.appendChild(an);
+    }
+    if (c.probleme) d.appendChild(el2("p", "", "⚠ Problème signalé : " + c.probleme));
+    else if (c.statut !== "annulee") {
+      var pb = el2("button", "btn o", "⚠ Signaler un problème"); pb.type = "button";
+      pb.addEventListener("click", function () {
+        var t = propre(window.prompt("Décrivez le problème :") || "", 300);
+        if (t) c._ref.update({ probleme: t, problemeAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
+      });
+      d.appendChild(pb);
+    }
     if (c.livreurTel && (c.statut === "assignee" || c.statut === "en_cours")) {
       var a = el2("a", "btn o", "📞 " + (c.livreurNom || "Livreur") + " · " + c.livreurTel); a.href = "tel:" + String(c.livreurTel).replace(/[^0-9+]/g, ""); d.appendChild(a);
     }
@@ -579,6 +633,40 @@ function suivre() {
     unsubSuivi = db.collection("commandes").where("clientUid", "==", u.uid).onSnapshot(renderSuivi, dbg);
   });
 }
+
+// ---- Code promo : défini par l'administrateur, une seule utilisation par numéro ----
+function cleCode(c) { return c + "_" + String(profil.tel).replace(/[^0-9]/g, "").slice(-8); }
+function resetPromo() { promoOk = ""; promoVal = 0; $("promo").value = ""; $("promoMsg").textContent = ""; majPaiement(); }
+function lireCode(c) {
+  if (/^BYR-[0-9]{4}$/.test(c)) return Promise.resolve(c !== codeParrain() ? 300 : 0);
+  return db.collection("codes").doc(c).get().then(function (d) {
+    if (!d.exists) return 0;
+    var x = d.data();
+    if (x.actif === false) return 0;
+    if (x.fin && new Date().toISOString().slice(0, 10) > x.fin) return -1;
+    return Number(x.montant) || 0;
+  });
+}
+$("promo").addEventListener("input", function () { promoOk = ""; promoVal = 0; $("promoMsg").textContent = ""; majPaiement(); });
+$("promoBtn").addEventListener("click", function () {
+  var c = propre($("promo").value, 20).toUpperCase(), m = $("promoMsg");
+  if (!c) { m.textContent = "Entrez un code."; return; }
+  if (!profil) { m.textContent = "Créez d’abord votre compte (page 1)."; return; }
+  if (!db || !auth) { m.textContent = "Service indisponible, réessayez plus tard."; return; }
+  m.textContent = "Vérification…";
+  auth.signInAnonymously()
+    .then(function () { return lireCode(c); })
+    .then(function (v) {
+      if (v === 0) { m.textContent = "Code invalide."; return; }
+      if (v === -1) { m.textContent = "Ce code a expiré."; return; }
+      return db.collection("promos_utilises").doc(cleCode(c)).get().then(function (d) {
+        if (d.exists) { m.textContent = "Ce code a déjà été utilisé avec ce numéro de téléphone."; }
+        else { promoOk = c; promoVal = v; m.textContent = "✅ Code appliqué : -" + fcfa(v) + " (une seule fois par personne)."; }
+        majPaiement();
+      });
+    })
+    .catch(function (e) { dbg(e); m.textContent = "Vérification impossible. Réessayez."; });
+});
 
 installateur("installer", "iosTip");
 
@@ -608,6 +696,7 @@ $("cta").addEventListener("click", function (ev) { ev.preventDefault(); aller(pr
 majPaiement();
 aller(profil ? 2 : 1, true);
 suivre();
+chargerTarifs();
 </script>
 </body>
 </html>
