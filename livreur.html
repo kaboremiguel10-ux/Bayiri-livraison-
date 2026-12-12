@@ -1,8 +1,15 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Espace livreur – Bayiri livreur</title><link rel="stylesheet" href="style.css"></head>
+<title>Espace livreur – Bayiri livreur</title><meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="manifest" href="manifest-livreur.webmanifest">
+<link rel="apple-touch-icon" href="icon-livreur-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css"></head>
 <body><div class="wrap">
-<nav><span>🛵 Espace livreur</span><a href="index.html">Retour au site</a></nav>
+<nav><span>🛵 Espace livreur</span><a class="horsapp" href="index.html">Retour au site</a></nav>
+<button class="btn o" id="installer" type="button" hidden style="margin-bottom:10px">📲 Installer l’application livreur</button>
+<div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 <div class="card" id="msg" hidden></div>
 <div class="card" id="auth" hidden>
 <div class="tabs"><button id="tIn" class="on" type="button">Connexion</button><button id="tUp" type="button">Créer mon compte</button></div>
@@ -92,8 +99,10 @@ function ecouter(u) {
       docs.sort(function (a, b) { return (b.data().cree ? b.data().cree.seconds : 9e9) - (a.data().cree ? a.data().cree.seconds : 9e9); });
       var nn = q.docs.map(function (x) { return x.data().note; }).filter(Boolean);
       if (nn.length) $("hello").textContent = "Bonjour " + d.nom + " ! ⭐ " + (nn.reduce(function (s, v) { return s + v; }, 0) / nn.length).toFixed(1).replace(".", ",") + "/5 (" + nn.length + " avis)";
-      z.hidden = docs.length > 0;
-      docs.forEach(function (x) { l.appendChild(mission(x.data(), x.ref)); });
+      var actives = docs.filter(function (x) { return x.data().statut !== "livree"; }), finies = docs.filter(function (x) { return x.data().statut === "livree"; });
+      z.hidden = actives.length > 0;
+      actives.forEach(function (x) { l.appendChild(mission(x.data(), x.ref)); });
+      if (finies.length) { var dt = el("details"); dt.appendChild(el("summary", "", "✅ Courses terminées (" + finies.length + ")")); finies.slice(0, 10).forEach(function (x) { dt.appendChild(mission(x.data(), x.ref)); }); l.appendChild(dt); }
     });
   });
 }
@@ -120,4 +129,5 @@ if (!manque($("msg"))) {
     ecouter(u);
   });
 }
+installateur("installer", "iosTip");
 </script></body></html>

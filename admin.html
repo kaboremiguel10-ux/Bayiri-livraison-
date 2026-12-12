@@ -1,8 +1,15 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Administration – Bayiri livreur</title><link rel="stylesheet" href="style.css"></head>
+<title>Administration – Bayiri livreur</title><meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="manifest" href="manifest-admin.webmanifest">
+<link rel="apple-touch-icon" href="icon-admin-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css"></head>
 <body><div class="wrap">
-<nav><span>🛠️ Administration</span><a href="index.html">Voir le site</a></nav>
+<nav><span>🛠️ Administration</span><a class="horsapp" href="index.html">Voir le site</a></nav>
+<button class="btn o" id="installer" type="button" hidden style="margin-bottom:10px">📲 Installer l’application admin</button>
+<div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 <div class="card" id="msg" hidden></div>
 <div class="card" id="login" hidden>
 <label for="mail">E-mail administrateur</label><input id="mail" type="email" autocomplete="email">
@@ -152,9 +159,7 @@ if (!manque($("msg"))) {
     db.collection("admins").doc(u.uid).get().then(function (d) {
       if (!d.exists) {
         var m = $("msg"); m.textContent = "";
-        m.appendChild(el("p", "", "Ce compte n’a pas encore accès à l’administration. Copiez votre UID ci-dessous, créez le document dans la collection admins, puis rechargez cette page."));
-        var i = el("input"); i.readOnly = true; i.value = u.uid; i.addEventListener("focus", function () { i.select(); }); m.appendChild(i);
-        var b = btn("Copier l’UID", "o", function () { try { navigator.clipboard.writeText(u.uid); b.textContent = "✅ UID copié"; } catch (e) { i.select(); } }); m.appendChild(b);
+        m.appendChild(el("p", "", "Accès réservé à l’administrateur."));
         m.appendChild(btn("Se déconnecter", "r", function () { auth.signOut(); }));
         m.hidden = false; $("login").hidden = true; return;
       }
@@ -165,4 +170,5 @@ if (!manque($("msg"))) {
     }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
   });
 }
+installateur("installer", "iosTip");
 </script></body></html>

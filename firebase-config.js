@@ -30,3 +30,25 @@ function manque(zone) {
   zone.textContent = "Configuration Firebase manquante : renseignez firebase-config.js.";
   zone.hidden = false; return true;
 }
+
+// ---- Application installée : détection et bouton d'installation ----
+var STANDALONE = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+if (STANDALONE) document.documentElement.className += " app";
+function installateur(btnId, tipId) {
+  if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  var btn = document.getElementById(btnId), tip = document.getElementById(tipId), faq = document.getElementById("faqInstall"), invite = null, K = "bayiri_inst_" + btnId;
+  function lu() { try { return localStorage.getItem(K); } catch (e) { return null; } }
+  function ecrire() { try { localStorage.setItem(K, "1"); } catch (e) {} }
+  if (STANDALONE) { ecrire(); if (faq) faq.hidden = true; return; }
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !lu() && tip) tip.hidden = false;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; if (!lu() && btn) btn.hidden = false; });
+  window.addEventListener("appinstalled", function () { ecrire(); if (btn) btn.hidden = true; if (tip) tip.hidden = true; });
+  if (btn) btn.addEventListener("click", function () {
+    if (!invite) return;
+    invite.prompt();
+    invite.userChoice.then(function (r) { if (r && r.outcome === "accepted") ecrire(); btn.hidden = true; });
+    invite = null;
+  });
+  var x = tip && tip.querySelector("button");
+  if (x) x.addEventListener("click", function () { tip.hidden = true; ecrire(); });
+}

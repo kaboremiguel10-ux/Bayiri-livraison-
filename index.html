@@ -87,12 +87,15 @@ h3.step:first-child{margin-top:0}
 <a class="btn" id="cta" href="#commande">Commander maintenant</a>
 </section>
 
+<div class="p2" hidden>
 <div class="slogan">« Vous restez tranquille, on s’occupe du reste. »</div>
 <div class="card"><b>🎁 Première livraison : code BIENVENUE = - 300 FCFA</b></div>
 <div class="grid" id="livreur" hidden></div>
+</div>
 
 <div class="card" id="suiviCard" hidden><b>📍 Suivi de mes commandes</b><div id="suivi"></div></div>
 <button class="btn o" id="installer" type="button" hidden style="margin-top:10px">📲 Installer l’application</button>
+<div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 
 <div id="commande">
 <div class="prog" id="prog"><span>1 · Coordonnées</span><span>2 · Livraison</span><span>3 · Paiement</span></div>
@@ -197,6 +200,7 @@ h3.step:first-child{margin-top:0}
 </section>
 </div>
 
+<div class="p2" hidden>
 <div class="card" id="histoCard" hidden><b>🕘 Mes dernières commandes</b><div id="histo"></div></div>
 <h2>Comment ça marche</h2>
 <div class="grid steps">
@@ -243,8 +247,10 @@ h3.step:first-child{margin-top:0}
 <details><summary>Quels sont les horaires ?</summary><p>Nous livrons de jour comme de nuit. À partir de 22h, comptez 500 FCFA de plus sur le tarif normal.</p></details>
 <details><summary>Quelles zones couvrez-vous ?</summary><p>Partout à Ouagadougou. Au-delà de 15 km, le tarif est convenu avant le départ.</p></details>
 <details><summary>Quels colis livrez-vous ?</summary><p>Toute sorte de colis : paquets, repas, courses, documents et autres.</p></details>
-<details><summary>Comment installer l’application ?</summary><p>iPhone : bouton Partager, puis « Sur l’écran d’accueil ». Android : menu ⋮, puis « Installer l’application ».</p></details>
+<details id="faqInstall"><summary>Comment installer l’application ?</summary><p>iPhone : bouton Partager, puis « Sur l’écran d’accueil ». Android : menu ⋮, puis « Installer l’application ».</p></details>
 <details><summary>Comment payer ?</summary><p>En espèces, Orange Money, Moov Money ou Wave.</p></details>
+
+</div>
 <a class="wa" id="waFloat" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
 
 <footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="livreur.html">Espace livreur</a></footer>
@@ -559,7 +565,7 @@ function renderSuivi(snap) {
     var suite = (c.statut === "assignee" || c.statut === "en_cours") && c.livreurNom ? " : " + c.livreurNom : "";
     d.appendChild(el2("p", "", (TXT[c.statut] || c.statut) + suite));
     if (c.livreurTel && (c.statut === "assignee" || c.statut === "en_cours")) {
-      var a = el2("a", "btn o", "📞 Appeler " + (c.livreurNom || "le livreur")); a.href = "tel:" + String(c.livreurTel).replace(/[^0-9+]/g, ""); d.appendChild(a);
+      var a = el2("a", "btn o", "📞 " + (c.livreurNom || "Livreur") + " · " + c.livreurTel); a.href = "tel:" + String(c.livreurTel).replace(/[^0-9+]/g, ""); d.appendChild(a);
     }
     if (c.statut === "livree") d.appendChild(c.note ? el2("p", "ok", "Merci pour votre avis : " + "★".repeat(c.note) + "☆".repeat(5 - c.note)) : avisForm(c));
     z.appendChild(d);
@@ -574,11 +580,7 @@ function suivre() {
   });
 }
 
-// ---- Installation comme application ----
-if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
-var invite = null;
-window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; $("installer").hidden = false; });
-$("installer").addEventListener("click", function () { if (invite) { invite.prompt(); invite = null; $("installer").hidden = true; } });
+installateur("installer", "iosTip");
 
 var etape = 1;
 function recap() {
@@ -589,6 +591,7 @@ function aller(n, calme) {
   etape = n;
   [1, 2, 3].forEach(function (i) { $("e" + i).hidden = i !== n; });
   Array.prototype.forEach.call($("prog").children, function (x, i) { x.className = i + 1 === n ? "on" : (i + 1 < n ? "ok" : ""); });
+  Array.prototype.forEach.call(document.querySelectorAll(".p2"), function (x) { x.hidden = n !== 2; });
   if (n === 3) { majPaiement(); recap(); }
   if (!calme) $("commande").scrollIntoView({ behavior: "smooth", block: "start" });
 }
