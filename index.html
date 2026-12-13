@@ -378,12 +378,15 @@ function majPaiement() {
   panel.hidden = mode === "Espèces";
   if (panel.hidden) return;
   var om = mode === "Orange Money", wave = mode === "Wave", num = om ? NUM_OM : wave ? NUM_WAVE : NUM_MOOV;
-  $("payTxt").textContent = (m ? "Envoyez " + fcfa(m) : "Envoyez le montant convenu") + " par " + mode + " au " + num +
-    (wave ? ". Ouvrez l’application Wave, choisissez « Envoyer », saisissez ce numéro puis le montant." : ". Dans le composeur, choisissez « Transfert d’argent », saisissez ce numéro puis le montant.");
-  // *144# = Orange Money, *555# = Moov Money (le # doit être encodé en %23)
-  $("payBtn").hidden = wave; $("copyUssd").hidden = wave; $("copyUssd").setAttribute("data-c", om ? "*144#" : "*555#"); $("copyUssd").textContent = "📋 Copier " + (om ? "*144#" : "*555#");
-  $("payBtn").href = "tel:" + (om ? "*144" : "*555") + "%23";
-  $("payBtn").textContent = "📞 Ouvrir " + mode + (om ? " (*144#)" : " (*555#)");
+  // Orange Money : le code est prêt avec le numéro et le montant (*144*10*numéro*montant#)
+  var ussd = om ? "*144*10*" + NUM_OM + (m ? "*" + m : "") + "#" : "*555#";
+  $("payTxt").textContent = om
+    ? (m ? "Payez " + fcfa(m) : "Payez le montant convenu") + " par Orange Money : appuyez sur le bouton, le code est déjà prêt avec le numéro " + NUM_OM + (m ? " et le montant" : "") + ". Validez, puis saisissez votre code secret Orange Money sur votre téléphone."
+    : (m ? "Envoyez " + fcfa(m) : "Envoyez le montant convenu") + " par " + mode + " au " + num +
+      (wave ? ". Ouvrez l’application Wave, choisissez « Envoyer », saisissez ce numéro puis le montant." : ". Dans le composeur, choisissez « Transfert d’argent », saisissez ce numéro puis le montant.");
+  $("payBtn").hidden = wave; $("copyUssd").hidden = wave; $("copyUssd").setAttribute("data-c", ussd); $("copyUssd").textContent = "📋 Copier " + ussd;
+  $("payBtn").href = "tel:" + ussd.replace("#", "%23");
+  $("payBtn").textContent = om ? "📞 Payer " + (m ? fcfa(m) + " " : "") + "par Orange Money" : "📞 Ouvrir " + mode + " (*555#)";
 }
 $("dist").addEventListener("change", majPaiement);
 $("type").addEventListener("change", majPaiement);
