@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Espace partenaire – Bayiri livreur</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f7a4d">
+<link rel="manifest" href="manifest-partenaire.webmanifest">
+<link rel="apple-touch-icon" href="icon-partenaire-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+<style>.ligne{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;background:var(--bg)}.ligne .acts{margin-top:8px}</style>
+</head>
+<body><div class="wrap">
+<nav><span>🏢 Espace partenaire</span><a class="horsapp" href="index.html">Site client</a></nav>
+<button class="btn o" id="installer" type="button" hidden style="margin-bottom:10px">📲 Installer l’application partenaire</button>
+<div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
+<div class="card" id="msg" hidden></div>
+<div class="card" id="auth" hidden>
+<div class="tabs"><button id="tIn" class="on" type="button">Connexion</button><button id="tUp" type="button">Créer mon compte</button></div>
+<div id="up" hidden>
+<label for="ent">Nom de l’entreprise ou du commerce</label><input id="ent" maxlength="80">
+<label for="contact">Nom du responsable</label><input id="contact" maxlength="60" autocomplete="name">
+<label for="tel">Téléphone</label><input id="tel" type="tel" maxlength="20" autocomplete="tel">
+<label for="adr">Adresse habituelle de ramassage</label><input id="adr" maxlength="120" placeholder="Quartier, repère connu…">
+</div>
+<label for="mail">Adresse e-mail</label><input id="mail" type="email" maxlength="100" autocomplete="email">
+<label for="mdp">Mot de passe (6 caractères minimum)</label><input id="mdp" type="password" maxlength="60" autocomplete="current-password">
+<p class="err" id="err" hidden></p>
+<button class="btn g" id="go" type="button">Se connecter</button>
+<p class="note" id="noteUp" hidden>Votre compte sera activé après validation par l’administrateur. Vous pourrez ensuite envoyer plusieurs livraisons en une seule fois.</p>
+</div>
+<div id="app" hidden>
+<p class="ok" id="hello"></p>
+<div class="card" id="statut" hidden></div>
+<div id="main" hidden>
+<div class="tabs"><button id="tN" class="on" type="button">Nouvelles livraisons</button><button id="tM" type="button">Mes commandes</button><button id="tF" type="button">Relevé du mois</button></div>
+<div id="vN">
+<div class="card">
+<label for="pType">Type de livraison</label>
+<select id="pType"><option>Colis / paquet</option><option>Repas</option><option>Courses</option><option>Documents</option><option>Autre</option></select>
+<label for="pDepart">Adresse de ramassage</label><input id="pDepart" maxlength="120" placeholder="Quartier, repère connu…">
+<div id="lignes"></div>
+<datalist id="dl"></datalist>
+<button class="btn o" id="addL" type="button" style="margin-top:12px">+ Ajouter une livraison</button>
+<label for="pPay">Paiement</label>
+<select id="pPay"><option value="Espèces">💵 Espèces</option><option value="Mobile Money">📱 Mobile Money (Orange, Moov, Wave)</option><option value="Facture" id="optFacture">🧾 Facture mensuelle</option></select>
+<p class="note" id="remiseInfo"></p>
+<p class="err" id="pErr" hidden></p>
+<p class="ok" id="pOk" hidden></p>
+<div class="bar"><div><small id="nbL">0 livraison</small><span class="total" id="pTotal">0 FCFA</span></div><button class="btn g" id="envoyer" type="button">Envoyer</button></div>
+</div>
+</div>
+<div id="vM" hidden><div class="grid" id="mesCmds"></div></div>
+<div id="vF" hidden><div class="grid" id="releve"></div><button class="btn o" id="expR" type="button" style="margin-top:10px">📥 Exporter le relevé (Excel)</button></div>
+</div>
+<button class="btn o" id="out" type="button" style="margin-top:20px">Se déconnecter</button>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+var NUMERO = "22666912355";
+var up = false, unsubP = null, unsubC = null, part = null, uid = "", cmds = [], lignes = [], carnet = {}, remisePct = 0, NL = String.fromCharCode(10);
+var cfg = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22 };
+function err(t) { $("err").textContent = t; $("err").hidden = !t; }
+function fc(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
+function t8(t) { return String(t || "").replace(/[^0-9]/g, "").slice(-8); }
+function waNum(t) { var d = String(t || "").replace(/[^0-9]/g, ""); return d.length === 8 ? "226" + d : d; }
+function mode(m) {
+  up = m; $("up").hidden = !m; $("noteUp").hidden = !m; $("go").textContent = m ? "Créer mon compte" : "Se connecter";
+  $("tIn").className = m ? "" : "on"; $("tUp").className = m ? "on" : ""; err("");
+}
+function onglet(v) {
+  [["N", "tN", "vN"], ["M", "tM", "vM"], ["F", "tF", "vF"]].forEach(function (x) { $(x[1]).className = x[0] === v ? "on" : ""; $(x[2]).hidden = x[0] !== v; });
+}
+function nuit() { var h = new Date().getHours(); return h >= cfg.nuitHeure || h < 6; }
+function optionsDist(sel) {
+  var v = sel.value;
+  sel.textContent = "";
+  [["d1", "1 à 5 km"], ["d2", "6 à 11 km"], ["d3", "12 à 15 km"]].forEach(function (x) { sel.appendChild(new Option(x[1] + " – " + fc(cfg[x[0]]), String(cfg[x[0]]))); });
+  sel.appendChild(new Option("Plus de 15 km – à convenir", "0"));
+  if (v) sel.value = v;
+}
+function prixLigne(l) {
+  var base = parseInt(l.dist.value, 10) || 0;
+  if (!base) return 0;
+  var m = base + ($("pType").value === "Courses" ? cfg.courses : 0) + (l.exp.checked ? cfg.express : 0) + (nuit() ? cfg.nuit : 0);
+  return Math.round(Math.max(m, 500) * (100 - remisePct) / 100);
+}
+function majTotal() {
+  var t = 0;
+  lignes.forEach(function (l, i) { var p = prixLigne(l); t += p; l.titre.textContent = "Livraison " + (i + 1) + " · " + (p ? fc(p) : "tarif à convenir"); });
+  $("pTotal").textContent = fc(t);
+  $("nbL").textContent = lignes.length + " livraison" + (lignes.length > 1 ? "s" : "");
+  $("envoyer").textContent = "Envoyer " + (lignes.length > 1 ? "les " + lignes.length + " commandes" : "la commande");
+  $("remiseInfo").textContent = remisePct ? "🎁 Votre remise partenaire de " + remisePct + " % est incluse dans les prix." : (nuit() ? "Supplément de nuit inclus : +" + fc(cfg.nuit) + " par livraison." : "");
+}
+function ajouterLigne(pref) {
+  if (lignes.length >= 20) return;
+  pref = pref || {};
+  var box = el("div", "ligne"), l = {};
+  l.box = box; l.titre = el("b", "", ""); box.appendChild(l.titre);
+  box.appendChild(el("label", "", "Nom du destinataire"));
+  l.nom = el("input"); l.nom.maxLength = 60; l.nom.setAttribute("list", "dl"); l.nom.value = pref.nom || ""; box.appendChild(l.nom);
+  box.appendChild(el("label", "", "Téléphone du destinataire"));
+  l.tel = el("input"); l.tel.type = "tel"; l.tel.maxLength = 20; l.tel.value = pref.tel || ""; box.appendChild(l.tel);
+  box.appendChild(el("label", "", "Adresse de livraison"));
+  l.adr = el("input"); l.adr.maxLength = 120; l.adr.placeholder = "Quartier, repère connu…"; l.adr.value = pref.adr || ""; box.appendChild(l.adr);
+  box.appendChild(el("label", "", "Détails (facultatif)"));
+  l.det = el("input"); l.det.maxLength = 200; l.det.placeholder = "Taille du colis, étage…"; l.det.value = pref.det || ""; box.appendChild(l.det);
+  box.appendChild(el("label", "", "Distance estimée"));
+  l.dist = el("select"); optionsDist(l.dist); box.appendChild(l.dist);
+  var lab = el("label", "chk"); l.exp = el("input"); l.exp.type = "checkbox"; lab.appendChild(l.exp); lab.appendChild(el("span", "", "⚡ Express (prioritaire)")); box.appendChild(lab);
+  var a = el("div", "acts");
+  a.appendChild(btn("🗑 Supprimer", "r", function () { if (lignes.length > 1) { lignes.splice(lignes.indexOf(l), 1); box.remove(); majTotal(); } }));
+  box.appendChild(a);
+  l.nom.addEventListener("change", function () { var k = carnet[l.nom.value]; if (k) { if (!l.tel.value) l.tel.value = k.tel; if (!l.adr.value) l.adr.value = k.adr; } });
+  [l.dist, l.exp].forEach(function (x) { x.addEventListener("change", majTotal); });
+  lignes.push(l); $("lignes").appendChild(box); majTotal();
+}
+function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function remettreAZero() { $("lignes").textContent = ""; lignes = []; ajouterLigne(); }
+function envoyer() {
+  var e = $("pErr"); e.hidden = true; $("pOk").hidden = true;
+  var dep = propre($("pDepart").value, 120);
+  if (!dep) { e.textContent = "Indiquez l’adresse de ramassage."; e.hidden = false; return; }
+  for (var i = 0; i < lignes.length; i++) {
+    var l = lignes[i];
+    if (!propre(l.nom.value, 60) || !propre(l.adr.value, 120) || t8(l.tel.value).length < 8) { e.textContent = "Livraison " + (i + 1) + " : renseignez le nom, un téléphone valide et l’adresse."; e.hidden = false; return; }
+  }
+  var pay = $("pPay").value, type = $("pType").value, lot = String(Date.now()), total = 0, resume = "🏢 " + part.entreprise + " : " + lignes.length + " livraison(s) (" + type + ")" + NL + "Ramassage : " + dep;
+  var items = lignes.map(function (l, i) {
+    var p = prixLigne(l); total += p;
+    var o = { nom: propre(l.nom.value, 60), tel: propre(l.tel.value, 20), adr: propre(l.adr.value, 120), det: propre(l.det.value, 200), prix: p, exp: l.exp.checked };
+    resume += NL + (i + 1) + ". " + o.nom + " " + o.tel + " → " + o.adr + " (" + (p ? fc(p) : "à convenir") + ")";
+    return o;
+  });
+  resume += NL + "Paiement : " + (pay === "Facture" ? "Facture mensuelle" : pay) + NL + "Total : " + fc(total);
+  window.open("https://wa.me/" + NUMERO + "?text=" + encodeURIComponent(resume), "_blank", "noopener,noreferrer");
+  $("envoyer").disabled = true;
+  var codes = items.map(function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); });
+  var refs = items.map(function () { return db.collection("commandes").doc(); });
+  Promise.all(items.map(function (o, i) { return sha(codes[i] + ":" + refs[i].id); })).then(function (hs) {
+    var b = db.batch(), t = firebase.firestore.FieldValue.serverTimestamp();
+    items.forEach(function (o, i) {
+      var msg = "🏢 " + part.entreprise + " (" + part.tel + ")" + NL + type + NL + "Ramassage : " + dep + NL + "Livraison : " + o.adr + NL + "Destinataire : " + o.nom + " " + o.tel + (o.det ? NL + "Détails : " + o.det : "");
+      b.set(refs[i], { clientUid: uid, entreprise: part.entreprise, nom: part.entreprise, tel: part.tel, destNom: o.nom, destTel: o.tel, type: type, depart: dep, arrivee: o.adr, posDepart: "", posArrivee: "", montant: o.prix, paiement: pay, ref: "", details: o.det + (o.exp ? " (Express)" : ""), message: msg, statut: "nouvelle", payeConfirme: false, promo: "", remise: 0, lot: lot, codeHash: hs[i], cree: t });
+      b.set(db.collection("codesLivraison").doc(refs[i].id), { clientUid: uid, code: codes[i] });
+    });
+    return b.commit();
+  }).then(function () {
+    $("pOk").textContent = "✅ " + items.length + " commande(s) envoyée(s). Suivez-les dans « Mes commandes »."; $("pOk").hidden = false;
+    remettreAZero(); onglet("M"); $("pOk").hidden = false;
+  }).catch(function () { e.textContent = "Envoi impossible. Vérifiez votre connexion et réessayez."; e.hidden = false; })
+    .then(function () { $("envoyer").disabled = false; });
+}
+function carte(c) {
+  var d = el("div", "sv");
+  d.appendChild(el("b", "", (c.destNom || "Livraison") + " · " + c.arrivee + " · " + (c.montant ? fc(c.montant) : "à convenir")));
+  d.appendChild(badge(c.statut)); d.appendChild(el("span", "note", " " + quand(c.cree)));
+  if (c.destTel) d.appendChild(el("p", "", "👤 " + c.destNom + " · " + c.destTel));
+  if (c.livreurNom && c.statut !== "nouvelle" && c.statut !== "annulee") {
+    d.appendChild(el("p", "", "🛵 Livreur : " + c.livreurNom));
+    if (c.livreurId && (c.statut === "assignee" || c.statut === "en_cours")) {
+      var av = el("img"); av.alt = ""; av.hidden = true; av.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:50%;display:block;margin:6px 0"; d.appendChild(av);
+      db.collection("photos").doc(c.livreurId).get().then(function (g) { if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { av.src = g.data().img; av.hidden = false; } }).catch(function () {});
+    }
+    if (c.livreurTel) d.appendChild(lien("📞 " + c.livreurNom + " · " + c.livreurTel, telHref(c.livreurTel), "btn o sm"));
+  }
+  if (c.statut !== "livree" && c.statut !== "annulee") {
+    var k = el("p", "ok", "");
+    d.appendChild(btn("🔑 Code de livraison", "o", function () {
+      db.collection("codesLivraison").doc(c._id).get().then(function (g) {
+        if (!g.exists) { k.textContent = "Code introuvable."; return; }
+        var code = g.data().code; k.textContent = "Code : " + code;
+        if (c.destTel) k.appendChild(lien("📤 Envoyer au destinataire", "https://wa.me/" + waNum(c.destTel) + "?text=" + encodeURIComponent("Bonjour, votre livraison " + part.entreprise + " arrive. Donnez ce code au livreur à la réception : " + code), "btn o sm"));
+      });
+    }));
+    d.appendChild(k);
+  }
+  if (c.statut === "livree" && c.preuve) {
+    var pv = el("div");
+    pv.appendChild(btn("📷 Photo de livraison", "o", function () {
+      db.collection("preuves").doc(c._id).get().then(function (g) {
+        if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { var im = el("img", "pic"); im.src = g.data().img; im.alt = "Photo du colis livré"; pv.textContent = ""; pv.appendChild(im); }
+      });
+    }));
+    d.appendChild(pv);
+  }
+  var a = el("div", "acts");
+  if (c.statut === "nouvelle") a.appendChild(btn("Annuler", "r", function () { if (window.confirm("Annuler cette livraison ?")) c._ref.update({ statut: "annulee" }); }));
+  a.appendChild(btn("↻ Refaire", "o", function () { onglet("N"); ajouterLigne({ nom: c.destNom, tel: c.destTel, adr: c.arrivee, det: "" }); window.scrollTo(0, 0); }));
+  if (c.probleme) d.appendChild(el("p", "err", "⚠ Problème signalé : " + c.probleme));
+  else if (c.statut !== "annulee") a.appendChild(btn("⚠ Problème", "o", function () {
+    var t = propre(window.prompt("Décrivez le problème :") || "", 300);
+    if (t) c._ref.update({ probleme: t, problemeAt: firebase.firestore.FieldValue.serverTimestamp() });
+  }));
+  d.appendChild(a);
+  return d;
+}
+function moisCourant(c) { var d = c.cree && c.cree.toDate ? c.cree.toDate() : new Date(), n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); }
+function rendreCmds() {
+  var z = $("mesCmds"); z.textContent = "";
+  if (!cmds.length) z.appendChild(el("p", "", "Aucune commande pour le moment."));
+  cmds.slice(0, 60).forEach(function (c) { z.appendChild(carte(c)); });
+  carnet = {}; var dl = $("dl"); dl.textContent = "";
+  cmds.forEach(function (c) { if (c.destNom && !carnet[c.destNom]) { carnet[c.destNom] = { tel: c.destTel || "", adr: c.arrivee }; dl.appendChild(new Option(c.destNom)); } });
+  var r = $("releve"); r.textContent = "";
+  var m = cmds.filter(function (c) { return c.statut === "livree" && moisCourant(c); });
+  var tot = m.reduce(function (s, c) { return s + (c.montant || 0); }, 0);
+  var fac = m.filter(function (c) { return c.paiement === "Facture"; }), totF = fac.reduce(function (s, c) { return s + (c.montant || 0); }, 0);
+  var du = fac.filter(function (c) { return !c.payeConfirme; }).reduce(function (s, c) { return s + (c.montant || 0); }, 0);
+  var d = el("div", "card");
+  d.appendChild(el("b", "", "Ce mois-ci"));
+  d.appendChild(el("p", "", m.length + " livraison(s) terminée(s) · " + fc(tot)));
+  d.appendChild(el("p", "", "🧾 Sur facture : " + fc(totF) + " · " + fc(du) + " restent à régler"));
+  r.appendChild(d);
+}
+function exporterReleve() {
+  var l = [["Date", "Destinataire", "Adresse", "Montant FCFA", "Paiement", "Réglé"]];
+  cmds.filter(function (c) { return c.statut === "livree" && moisCourant(c); }).forEach(function (c) {
+    l.push([(c.cree && c.cree.toDate ? c.cree.toDate() : new Date()).toLocaleDateString("fr-FR"), c.destNom || "", c.arrivee, c.montant || 0, c.paiement, c.payeConfirme ? "oui" : "non"]);
+  });
+  var csv = "\ufeff" + l.map(function (x) { return x.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "releve-bayiri.csv"; document.body.appendChild(a); a.click(); a.remove();
+}
+function ecouter(u) {
+  uid = u.uid;
+  db.collection("config").doc("tarifs").get().then(function (d) {
+    if (!d.exists) return; var x = d.data();
+    ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure"].forEach(function (k) { if (typeof x[k] === "number") cfg[k] = x[k]; });
+    lignes.forEach(function (l) { optionsDist(l.dist); }); majTotal();
+  }).catch(function () {});
+  unsubP = db.collection("partenaires").doc(u.uid).onSnapshot(function (s) {
+    $("app").hidden = false; $("auth").hidden = true;
+    var z = $("statut"); if (unsubC) { unsubC(); unsubC = null; }
+    $("main").hidden = true;
+    if (!s.exists) { z.textContent = "Aucun compte partenaire pour cet e-mail."; z.hidden = false; $("hello").textContent = ""; return; }
+    part = s.data(); $("hello").textContent = "Bonjour " + part.entreprise + " !";
+    if (part.statut !== "valide") {
+      z.textContent = part.statut === "en_attente" ? "Compte en attente de validation par l’administrateur." : "Votre compte n’est pas actif. Contactez l’administrateur.";
+      z.hidden = false; return;
+    }
+    z.hidden = true; $("main").hidden = false;
+    remisePct = typeof part.remise === "number" ? part.remise : 0;
+    $("optFacture").hidden = false;
+    if (!$("pDepart").value) $("pDepart").value = part.adresse || "";
+    if (!lignes.length) ajouterLigne(); else majTotal();
+    unsubC = db.collection("commandes").where("clientUid", "==", u.uid).onSnapshot(function (q) {
+      cmds = q.docs.map(function (x) { var o = x.data(); o._id = x.id; o._ref = x.ref; return o; })
+        .sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); });
+      rendreCmds();
+    });
+  });
+}
+if (!manque($("msg"))) {
+  $("tIn").onclick = function () { mode(false); }; $("tUp").onclick = function () { mode(true); };
+  [["tN", "N"], ["tM", "M"], ["tF", "F"]].forEach(function (x) { $(x[0]).onclick = function () { onglet(x[1]); }; });
+  $("out").onclick = function () { auth.signOut(); };
+  $("addL").onclick = function () { ajouterLigne(); };
+  $("pType").addEventListener("change", majTotal);
+  $("envoyer").onclick = envoyer; $("expR").onclick = exporterReleve;
+  $("go").onclick = function () {
+    var mail = propre($("mail").value, 100), mdp = $("mdp").value; err("");
+    if (!up) { auth.signInWithEmailAndPassword(mail, mdp).catch(function () { err("E-mail ou mot de passe incorrect."); }); return; }
+    var ent = propre($("ent").value, 80), contact = propre($("contact").value, 60), tel = propre($("tel").value, 20), adr = propre($("adr").value, 120);
+    if (!ent || !contact || t8(tel).length < 8 || !adr || !mail || mdp.length < 6) { err("Remplissez tous les champs."); return; }
+    $("go").disabled = true;
+    auth.createUserWithEmailAndPassword(mail, mdp).then(function (c) {
+      return db.collection("partenaires").doc(c.user.uid).set({ entreprise: ent, contact: contact, tel: tel, mail: mail, adresse: adr, statut: "en_attente", cree: firebase.firestore.FieldValue.serverTimestamp() });
+    }).catch(function (e) {
+      err(e.code === "auth/email-already-in-use" ? "Cet e-mail a déjà un compte." : e.code === "auth/weak-password" ? "Mot de passe trop court." : "Inscription impossible. Réessayez.");
+    }).then(function () { $("go").disabled = false; });
+  };
+  auth.onAuthStateChanged(function (u) {
+    if (unsubP) { unsubP(); unsubP = null; } if (unsubC) { unsubC(); unsubC = null; }
+    if (!u || u.isAnonymous) { $("app").hidden = true; $("auth").hidden = false; return; }
+    ecouter(u);
+  });
+}
+installateur("installer", "iosTip");
+</script></body></html>

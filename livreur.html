@@ -71,12 +71,13 @@ function compresser(f, max, q) {
 function mission(c, ref) {
   var d = el("div", "card");
   var h = el("b", "", c.type + " · " + (c.montant ? c.montant + " FCFA" : "tarif à convenir")); d.appendChild(h);
-  d.appendChild(el("p", "", "Client : " + c.nom));
+  d.appendChild(el("p", "", c.entreprise ? "🏢 " + c.entreprise + " · Destinataire : " + (c.destNom || "") : "Client : " + c.nom));
   d.appendChild(el("p", "", "Ramassage : " + c.depart)); d.appendChild(el("p", "", "Livraison : " + c.arrivee));
   if (c.details) d.appendChild(el("p", "", "Détails : " + c.details));
   d.appendChild(el("p", "", "Paiement : " + c.paiement + (c.payeConfirme ? " (reçu)" : c.paiement === "Espèces" ? " (à encaisser selon consigne)" : " (en attente)")));
   d.appendChild(badge(c.statut));
-  d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
+  if (c.destTel) { d.appendChild(lien("📞 Appeler le destinataire", telHref(c.destTel))); d.appendChild(lien("📞 Appeler l’entreprise", telHref(c.tel))); }
+  else d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
   if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Position de ramassage", c.posDepart));
   if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Position de livraison", c.posArrivee));
   if (c.statut === "en_cours" && c.codeHash) {
