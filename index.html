@@ -143,10 +143,12 @@ h3.step:first-child{margin-top:0}
 <input id="depart" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="depart">📍 Utiliser ma position</button>
 <p class="err" id="locErr_depart" hidden></p>
+<div class="chips" id="adr_depart"></div>
 <label for="arrivee">Adresse de livraison</label>
 <input id="arrivee" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="arrivee">📍 Utiliser ma position</button>
 <p class="err" id="locErr_arrivee" hidden></p>
+<div class="chips" id="adr_arrivee"></div>
 <label for="details">Détails (facultatif)</label>
 <textarea id="details" rows="2" maxlength="400" placeholder="Taille du colis, téléphone du destinataire…"></textarea>
 <h3 class="step">📏 Quelle distance environ ?</h3>
@@ -505,30 +507,53 @@ function enregistrerClient() {
   if (!db || !auth) return;
   auth.signInAnonymously().then(function (c) { if (c && c.user) saveClient(c.user.uid); }).catch(function (e) { dbg(e); });
 }
-function montrerErreurCloud(e) {
+var FILE = "bayiri_file";
+function lireFile() { try { return JSON.parse(localStorage.getItem(FILE)) || []; } catch (e) { return []; } }
+function ecrireFile(a) { try { localStorage.setItem(FILE, JSON.stringify(a)); } catch (e) {} }
+function montrerErreurCloud(e, file) {
   var z = $("cloudErr");
-  z.textContent = "⚠ Votre message WhatsApp est parti, mais la commande n’a pas pu être enregistrée dans l’application (" + ((e && (e.code || e.message)) || "erreur") + "). Elle sera traitée via WhatsApp.";
+  z.textContent = "⚠ Votre message WhatsApp est parti, mais la commande n’a pas pu être enregistrée dans l’application (" + ((e && (e.code || e.message)) || "erreur") + ")." + (file ? " Elle sera renvoyée automatiquement dès que possible." : " Elle sera traitée via WhatsApp.");
   z.hidden = false;
 }
-function cloud(d, a, msg, codeLiv, cap) {
-  if (!db || !auth || !profil) { montrerErreurCloud({ code: "service indisponible" }); return; }
-  var code = reduc() ? promoOk : "", remise = code ? promoVal : 0, total = montant();
-  var type = $("type").value, pay = modePay(), ref = propre($("ref").value, 30), det = propre($("details").value, 400), pd = positions.depart, pa = positions.arrivee;
-  $("cloudErr").hidden = true;
-  auth.signInAnonymously().then(function (c) {
-    var uid = c.user.uid;
+function envoyerPayload(p) {
+  return auth.signInAnonymously().then(function (c) {
+    var uid = c.user.uid, cmd = db.collection("commandes").doc(p.id);
     saveClient(uid);
-    if (code) db.collection("promos_utilises").doc(cleCode(code)).set({ code: code, tel: String(profil.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
-    var cmd = db.collection("commandes").doc();
-    return sha(codeLiv + ":" + cmd.id).then(function (h) {
-      return cmd.set({ clientUid: uid, promo: code, remise: remise, nom: profil.nom, tel: profil.tel, type: type, depart: d, arrivee: a, posDepart: pd, posArrivee: pa, montant: total, paiement: pay, ref: ref, capture: !!cap, details: det, message: msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
+    if (p.code) db.collection("promos_utilises").doc(p.cleCode).set({ code: p.code, tel: String(p.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
+    return sha(p.codeLiv + ":" + p.id).then(function (h) {
+      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
     }).then(function () {
-      db.collection("codesLivraison").doc(cmd.id).set({ clientUid: uid, code: codeLiv }).catch(dbg);
-      if (cap) reduire(cap, 900, 0.7).then(function (img) {
-        return db.collection("captures").doc(cmd.id).set({ clientUid: uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
-      }).catch(dbg);
+      db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
+      if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
     });
-  }).catch(function (e) { dbg(e); montrerErreurCloud(e); });
+  });
+}
+function tenter(p) {
+  return envoyerPayload(p).then(function () {
+    ecrireFile(lireFile().filter(function (x) { return x.id !== p.id; }));
+    $("cloudErr").hidden = true;
+  }).catch(function (e) {
+    dbg(e);
+    p.essais = (p.essais || 0) + 1;
+    var f = lireFile().filter(function (x) { return x.id !== p.id; });
+    var garder = !(e && e.code === "permission-denied" && p.essais >= 2) && p.essais < 8;
+    if (garder) f.push(p);
+    ecrireFile(f);
+    montrerErreurCloud(e, garder);
+  });
+}
+function renvoyer() { if (db && auth) lireFile().forEach(function (p) { tenter(p); }); }
+window.addEventListener("online", renvoyer);
+setInterval(renvoyer, 60000);
+function cloud(d, a, msg, codeLiv, capFile) {
+  if (!db || !auth || !profil) { montrerErreurCloud({ code: "service indisponible" }); return; }
+  var code = reduc() ? promoOk : "", p = {
+    id: db.collection("commandes").doc().id, code: code, cleCode: code ? cleCode(code) : "", remise: code ? promoVal : 0, total: montant(),
+    nom: profil.nom, tel: profil.tel, type: $("type").value, pay: modePay(), ref: propre($("ref").value, 30), det: propre($("details").value, 400),
+    pd: positions.depart, pa: positions.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
+  };
+  $("cloudErr").hidden = true;
+  (capFile ? reduire(capFile, 900, 0.7) : Promise.resolve("")).then(function (img) { p.cap = img; return tenter(p); });
 }
 $("copyUssd").addEventListener("click", function () {
   var c = $("copyUssd").getAttribute("data-c"), b = $("copyUssd");
@@ -597,6 +622,31 @@ function geocoder(id) {
   $(id).addEventListener("change", function () { geocoder(id); });
 });
 
+// ---- Adresses enregistrées ----
+var ADR = "bayiri_adr";
+function lireAdr() { try { return JSON.parse(localStorage.getItem(ADR)) || []; } catch (e) { return []; } }
+function rendreAdr() {
+  ["depart", "arrivee"].forEach(function (id) {
+    var z = $("adr_" + id); z.textContent = "";
+    lireAdr().forEach(function (x) {
+      var b = el2("button", "", "📍 " + x.nom); b.type = "button";
+      b.addEventListener("click", function () { $(id).value = x.adr; positions[id] = ""; coords[id] = null; geocoder(id); });
+      z.appendChild(b);
+    });
+    var s = el2("button", "", "💾 Enregistrer"); s.type = "button";
+    s.addEventListener("click", function () {
+      var v = propre($(id).value, 120);
+      if (!v || v === "Ma position actuelle (GPS)") return;
+      var n = propre(window.prompt("Nom de cette adresse (ex. Maison, Bureau) :") || "", 20);
+      if (!n) return;
+      var l = lireAdr().filter(function (x) { return x.nom !== n; }); l.push({ nom: n, adr: v });
+      try { localStorage.setItem(ADR, JSON.stringify(l.slice(-8))); } catch (e) {}
+      rendreAdr();
+    });
+    z.appendChild(s);
+  });
+}
+
 // ---- Suivi de commande et avis ----
 var unsubSuivi = null, ETAPES = ["nouvelle", "assignee", "en_cours", "livree"];
 var TXT = { nouvelle: "🆕 Commande reçue : un livreur va vous être attribué.", assignee: "🛵 Livreur assigné", en_cours: "🛵 Votre livreur est en route", livree: "✅ Livrée. Merci !", annulee: "✖ Commande annulée." };
@@ -615,7 +665,19 @@ function avisForm(c) {
   s.addEventListener("click", function () { if (note) c._ref.update({ note: note, avis: propre(t.value, 200) }).catch(dbg); });
   box.appendChild(s); return box;
 }
+var posUnsubs = {};
+function suivrePosition(id, d) {
+  var pz = el2("p", "", ""); pz.hidden = true; d.appendChild(pz);
+  posUnsubs[id] = db.collection("positions").doc(id).onSnapshot(function (g) {
+    if (!g.exists) { pz.hidden = true; return; }
+    var x = g.data(), a = el2("a", "btn o", "📍 Voir où est mon livreur");
+    a.href = "https://www.google.com/maps?q=" + Number(x.lat) + "," + Number(x.lng); a.target = "_blank"; a.rel = "noopener noreferrer";
+    var min = x.maj && x.maj.toDate ? Math.round((Date.now() - x.maj.toDate().getTime()) / 60000) : 0;
+    pz.textContent = ""; pz.appendChild(a); pz.appendChild(el2("span", "note", " mis à jour il y a " + min + " min")); pz.hidden = false;
+  }, function () {});
+}
 function renderSuivi(snap) {
+  Object.keys(posUnsubs).forEach(function (k) { posUnsubs[k](); delete posUnsubs[k]; });
   var z = $("suivi"); z.textContent = "";
   var docs = snap.docs.map(function (x) { var o = x.data(); o._ref = x.ref; o._id = x.id; return o; })
     .sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }).slice(0, 4);
@@ -629,7 +691,12 @@ function renderSuivi(snap) {
       d.appendChild(pr);
     }
     var suite = (c.statut === "assignee" || c.statut === "en_cours") && c.livreurNom ? " : " + c.livreurNom : "";
-    d.appendChild(el2("p", "", (TXT[c.statut] || c.statut) + suite));
+    var etat = TXT[c.statut] || c.statut;
+    if (c.statut === "en_cours") etat = c.etape === "recupere" ? "📦 Colis récupéré : votre livreur est en route vers vous" : c.etape === "arrive" ? "📍 Votre livreur est arrivé au point de ramassage" : TXT.en_cours;
+    d.appendChild(el2("p", "", etat + suite));
+    if (c.montant) d.appendChild(el2("p", "", "💰 Prix : " + fcfa(c.montant)));
+    if (c.eta && c.eta.toDate && c.statut !== "livree" && c.statut !== "annulee") d.appendChild(el2("p", "ok", "⏱ Arrivée estimée vers " + c.eta.toDate().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })));
+    if (c.statut === "en_cours") suivrePosition(c._id, d);
     if (c.statut === "nouvelle") {
       var an = el2("button", "btn r", "Annuler la commande"); an.type = "button";
       an.addEventListener("click", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }).catch(dbg); });
@@ -743,6 +810,8 @@ majPaiement();
 aller(profil ? 2 : 1, true);
 suivre();
 chargerTarifs();
+rendreAdr();
+renvoyer();
 </script>
 </body>
 </html>

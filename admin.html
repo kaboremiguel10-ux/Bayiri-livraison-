@@ -24,7 +24,7 @@
 <button class="btn o" id="alerte" type="button" style="margin-bottom:10px">🔔 Activer les alertes de nouvelles commandes</button>
 <div class="tiles" id="tiles"></div>
 <div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button><button id="tS" type="button">Stats</button><button id="tP" type="button">Partenaires</button><button id="tR" type="button">Réglages</button></div>
-<div id="vC"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
+<div id="vC"><input id="rechC" placeholder="🔍 Chercher (nom, téléphone, quartier…)"><input id="dateC" type="date" style="margin-top:8px"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
 <div id="vL" hidden><div class="grid" id="livs"></div></div>
 <div id="vK" hidden><input id="rech" placeholder="🔍 Chercher un client (nom, téléphone, quartier)"><div class="grid" id="clis" style="margin-top:10px"></div></div>
 <div id="vS" hidden>
@@ -66,7 +66,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var livreurs = [], retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
 var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
 var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
@@ -122,13 +122,21 @@ function rendreTout() {
 }
 function rendreC() {
   var z = $("cmds"); z.textContent = "";
-  var liste = cmds.filter(dansFiltre);
+  var q = propre($("rechC").value, 40).toLowerCase(), jour = $("dateC").value;
+  var liste = cmds.filter(dansFiltre).filter(function (c) {
+    if (jour && dt(c).toLocaleDateString("sv-SE") !== jour) return false;
+    return !q || (c.nom + " " + c.tel + " " + c.depart + " " + c.arrivee + " " + (c.destNom || "") + " " + (c.entreprise || "")).toLowerCase().indexOf(q) >= 0;
+  });
   if (!liste.length) z.appendChild(el("p", "", "Aucune commande dans cette catégorie."));
-  var valides = livreurs.filter(function (l) { return l.statut === "valide"; });
+  var valides = livreurs.filter(function (l) { return l.statut === "valide"; }).sort(function (x, y) { return (y.disponible ? 1 : 0) - (x.disponible ? 1 : 0); });
   liste.forEach(function (c) {
     var d = el("div", "card st-" + c.statut);
     d.appendChild(el("b", "", c.type + " · " + (c.montant ? c.montant + " FCFA" : "à convenir")));
     d.appendChild(badge(c.statut)); d.appendChild(el("span", "note", " " + quand(c.cree)));
+    var age = Math.round((Date.now() - dt(c).getTime()) / 60000);
+    if (c.statut === "nouvelle" && age >= 10) d.appendChild(el("p", "err", "⏰ Sans livreur depuis " + age + " min : assignez-en un."));
+    if (c.eta && c.eta.toDate) d.appendChild(el("p", "note", "⏱ Arrivée annoncée au client : " + c.eta.toDate().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })));
+    if (c.etape) d.appendChild(el("p", "note", c.etape === "recupere" ? "📦 Colis récupéré par le livreur" : "📍 Livreur arrivé au ramassage"));
     if (c.entreprise) {
       d.appendChild(el("p", "", "🏢 " + c.entreprise + " (" + c.tel + ")"));
       d.appendChild(el("p", "", "👤 Destinataire : " + (c.destNom || "") + " · " + (c.destTel || "")));
@@ -174,15 +182,25 @@ function rendreC() {
       var kb = el("p", "ok", codesCache[c.id] ? "🔑 Code de livraison : " + codesCache[c.id] : "🔑 Code de livraison : …");
       d.appendChild(kb);
       if (!codesCache[c.id]) db.collection("codesLivraison").doc(c.id).get().then(function (g) { codesCache[c.id] = g.exists ? g.data().code : "introuvable"; kb.textContent = "🔑 Code de livraison : " + codesCache[c.id]; }).catch(function () { kb.textContent = "🔑 Code indisponible"; });
+      if (!c.montant) {
+        var pi = el("input"); pi.inputMode = "numeric"; pi.placeholder = "Prix en FCFA (course à convenir)"; d.appendChild(pi);
+        d.appendChild(btn("💰 Fixer le prix", "o", function () { var v = parseInt(pi.value, 10); if (v > 0) c._ref.update({ montant: v }); }));
+      }
+      if (c.statut === "assignee" || c.statut === "en_cours") {
+        var ei = el("input"); ei.inputMode = "numeric"; ei.placeholder = "Arrivée estimée dans … minutes"; d.appendChild(ei);
+        d.appendChild(btn("⏱ Annoncer l’arrivée au client", "o", function () { var v = parseInt(ei.value, 10); if (v > 0) c._ref.update({ eta: firebase.firestore.Timestamp.fromMillis(Date.now() + v * 60000) }); }));
+        d.appendChild(lien("💬 Prévenir le client : livreur en route", "https://wa.me/" + waNum(c.tel) + "?text=" + encodeURIComponent("Bonjour " + c.nom + ", votre livreur " + (c.livreurNom || "") + " (" + (c.livreurTel || "") + ") est en route. Merci de votre confiance !"), "btn o sm"));
+      }
       d.appendChild(el("label", "", "Assigner à un livreur"));
       var s = el("select"); s.appendChild(new Option(valides.length ? "— Choisir un livreur —" : "Aucun livreur validé", ""));
-      valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });
+      valides.forEach(function (l) { s.appendChild(new Option((l.disponible ? "🟢 " : "⚪ ") + l.nom, l.id, false, l.id === c.livreurId)); });
       s.addEventListener("change", function () {
         var l = valides.filter(function (x) { return x.id === s.value; })[0];
         c._ref.update(l ? { livreurId: l.id, livreurNom: l.nom, livreurTel: l.tel, statut: c.statut === "en_cours" ? "en_cours" : "assignee" } : { livreurId: firebase.firestore.FieldValue.delete(), livreurNom: firebase.firestore.FieldValue.delete(), livreurTel: firebase.firestore.FieldValue.delete(), statut: "nouvelle" });
       });
       d.appendChild(s);
     } else if (c.livreurNom) d.appendChild(el("p", "", "🛵 Livreur : " + c.livreurNom));
+    if (c.statut === "livree") d.appendChild(lien("💬 Prévenir le client : livré", "https://wa.me/" + waNum(c.tel) + "?text=" + encodeURIComponent("Bonjour " + c.nom + ", votre livraison est terminée. Merci d’avoir choisi Bayiri livreur !"), "btn o sm"));
     var a = el("div", "acts");
     a.appendChild(btn(c.payeConfirme ? "↩ Paiement non reçu" : "✅ Paiement reçu", "g", function () { c._ref.update({ payeConfirme: !c.payeConfirme }); }));
     a.appendChild(btn("📤 Au groupe", "o", function () {
@@ -202,6 +220,7 @@ function rendreL() {
     if (/^data:image\/jpeg;base64,/.test(photosL[l.id] || "")) { var av = el("img"); av.src = photosL[l.id]; av.alt = ""; av.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;margin-bottom:6px"; d.appendChild(av); }
     d.appendChild(el("b", "", l.nom));
     d.appendChild(el("span", "badge " + (l.statut === "valide" ? "v" : l.statut === "en_attente" ? "o" : ""), l.statut === "valide" ? "Validé" : l.statut === "en_attente" ? "À valider" : "Refusé / suspendu"));
+    d.appendChild(el("p", "", l.disponible ? "🟢 Disponible" : "⚪ Indisponible"));
     d.appendChild(el("p", "", "🏍 " + l.moto)); d.appendChild(el("p", "", "✉ " + l.mail));
     var nn = cmds.filter(function (c) { return c.livreurId === l.id && c.note; });
     if (nn.length) d.appendChild(el("p", "", "⭐ " + (nn.reduce(function (s, c) { return s + c.note; }, 0) / nn.length).toFixed(1).replace(".", ",") + "/5 (" + nn.length + " avis)"));
@@ -293,6 +312,39 @@ function rendreS() {
     z.appendChild(c);
   });
   if (!s.parLiv.length) z.appendChild(el("p", "", "Aucune livraison terminée sur cette période."));
+  rendreCloture(z); rendreSoldes(z);
+}
+function rendreCloture(z) {
+  var auj = new Date(new Date().setHours(0, 0, 0, 0));
+  var j = cmds.filter(function (c) { return dt(c) >= auj; }), liv = j.filter(function (c) { return c.statut === "livree"; });
+  function som(l) { return l.reduce(function (s, c) { return s + (c.montant || 0); }, 0); }
+  var esp = liv.filter(function (c) { return c.paiement === "Espèces"; });
+  var mob = liv.filter(function (c) { return c.paiement !== "Espèces" && c.paiement !== "Facture"; });
+  var mobOk = mob.filter(function (c) { return c.payeConfirme; }), mobNon = mob.filter(function (c) { return !c.payeConfirme; });
+  var fac = liv.filter(function (c) { return c.paiement === "Facture"; });
+  var d = el("div", "card"); d.appendChild(el("b", "", "🧾 Clôture de la journée"));
+  d.appendChild(el("p", "", "Livraisons terminées : " + liv.length + " · Annulées : " + j.filter(function (c) { return c.statut === "annulee"; }).length + " · Encore en cours : " + j.filter(function (c) { return c.statut === "nouvelle" || c.statut === "assignee" || c.statut === "en_cours"; }).length));
+  d.appendChild(el("p", "", "💵 Espèces à récupérer auprès des livreurs : " + fc(som(esp)) + " (" + esp.length + ")"));
+  d.appendChild(el("p", "ok", "📱 Mobile money confirmé : " + fc(som(mobOk)) + " (" + mobOk.length + ")"));
+  d.appendChild(el("p", mobNon.length ? "err" : "", "⏳ Mobile money non confirmé : " + fc(som(mobNon)) + " (" + mobNon.length + ")" + (mobNon.length ? " : vérifiez les captures" : "")));
+  d.appendChild(el("p", "", "🧾 Sur facture : " + fc(som(fac)) + " (" + fac.length + ")"));
+  z.appendChild(d);
+}
+function rendreSoldes(z) {
+  var part = cle("partLivreur"), d = el("div", "card"), n = 0;
+  d.appendChild(el("b", "", "💸 Soldes à payer aux livreurs (toutes périodes)"));
+  livreurs.forEach(function (l) {
+    var due = cmds.filter(function (c) { return c.livreurId === l.id && c.statut === "livree" && !c.payeLivreur; });
+    if (!due.length) return;
+    n++;
+    var tot = due.reduce(function (a, c) { return a + (c.montant || 0); }, 0) * part / 100;
+    d.appendChild(el("p", "", l.nom + " : " + fc(tot) + " (" + due.length + " course(s))"));
+    d.appendChild(btn("✅ " + l.nom + " payé", "g", function () {
+      if (window.confirm("Marquer ces " + due.length + " courses comme payées au livreur ?")) { var b = db.batch(); due.forEach(function (c) { b.update(c._ref, { payeLivreur: true }); }); b.commit(); }
+    }));
+  });
+  if (!n) d.appendChild(el("p", "", "Aucun solde en attente."));
+  z.appendChild(d);
 }
 function telecharger(nom, lignes) {
   var csv = "\ufeff" + lignes.map(function (l) { return l.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
@@ -341,6 +393,12 @@ function doc(x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }
 if (!manque($("msg"))) {
   [["tC", "C"], ["tL", "L"], ["tK", "K"], ["tS", "S"], ["tP", "P"], ["tR", "R"]].forEach(function (x) { $(x[0]).onclick = function () { onglet(x[1]); }; });
   $("rech").addEventListener("input", rendreK);
+  $("rechC").addEventListener("input", rendreC); $("dateC").addEventListener("change", rendreC);
+  setInterval(function () {
+    var ch = false;
+    cmds.forEach(function (c) { if (c.statut === "nouvelle" && !retards[c.id] && Date.now() - dt(c).getTime() > 600000) { retards[c.id] = 1; ch = true; alerte("⏰ Commande sans livreur", c.nom + " · " + c.arrivee); } });
+    if (ch) rendreC();
+  }, 60000);
   $("expC").onclick = exporterCommandes; $("expL").onclick = exporterLivreurs;
   $("out").onclick = function () { auth.signOut(); };
   $("alerte").onclick = function () {

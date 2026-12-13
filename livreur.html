@@ -30,6 +30,7 @@
 </div>
 <div id="app" hidden>
 <p class="ok" id="hello"></p>
+<button class="btn o" id="dispo" type="button" hidden></button>
 <div class="card" id="maPhoto"><b>📸 Ma photo</b><p>Vos clients la voient quand une course vous est assignée.</p>
 <img id="monAvatar" alt="" hidden style="width:96px;height:96px;object-fit:cover;border-radius:50%;display:block;margin:8px 0">
 <label for="newPhoto">Ajouter ou changer ma photo</label><input id="newPhoto" type="file" accept="image/*" capture="user">
@@ -68,6 +69,32 @@ function compresser(f, max, q) {
     r.onerror = ko; r.readAsDataURL(f);
   });
 }
+function bt(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
+function itin(texte, url) {
+  var m = /q=(-?[0-9.]+),(-?[0-9.]+)$/.exec(carteUrl(url) || "");
+  var href = m ? "https://www.google.com/maps/dir/?api=1&destination=" + m[1] + "," + m[2] : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(texte + ", Ouagadougou");
+  return href;
+}
+var partages = {};
+function boutonPosition(ref) {
+  var b = bt("", "o", function () {
+    if (partages[ref.id]) { navigator.geolocation.clearWatch(partages[ref.id]); delete partages[ref.id]; maj(); return; }
+    if (!navigator.geolocation) return;
+    var dernier = 0;
+    partages[ref.id] = navigator.geolocation.watchPosition(function (p) {
+      var now = Date.now(); if (now - dernier < 20000) return; dernier = now;
+      db.collection("positions").doc(ref.id).set({ livreurId: auth.currentUser.uid, lat: p.coords.latitude, lng: p.coords.longitude, maj: firebase.firestore.FieldValue.serverTimestamp() }).catch(function () {});
+    }, function () { delete partages[ref.id]; maj(); }, { enableHighAccuracy: true, maximumAge: 10000 });
+    maj();
+  });
+  function maj() { b.textContent = partages[ref.id] ? "📡 Position partagée : appuyez pour arrêter" : "📡 Partager ma position avec le client"; b.className = "btn " + (partages[ref.id] ? "g" : "o"); }
+  maj(); return b;
+}
+function majDispo(v) {
+  var b = $("dispo");
+  b.textContent = v ? "🟢 Disponible (appuyez pour passer indisponible)" : "⚪ Indisponible (appuyez pour passer disponible)";
+  b.className = "btn " + (v ? "g" : "o"); b.setAttribute("data-v", v ? "1" : "0");
+}
 function mission(c, ref) {
   var d = el("div", "card");
   var h = el("b", "", c.type + " · " + (c.montant ? c.montant + " FCFA" : "tarif à convenir")); d.appendChild(h);
@@ -78,8 +105,15 @@ function mission(c, ref) {
   d.appendChild(badge(c.statut));
   if (c.destTel) { d.appendChild(lien("📞 Appeler le destinataire", telHref(c.destTel))); d.appendChild(lien("📞 Appeler l’entreprise", telHref(c.tel))); }
   else d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
-  if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Position de ramassage", c.posDepart));
-  if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Position de livraison", c.posArrivee));
+  d.appendChild(lien("🧭 Itinéraire vers le ramassage", itin(c.depart, c.posDepart)));
+  d.appendChild(lien("🧭 Itinéraire vers la livraison", itin(c.arrivee, c.posArrivee)));
+  if (c.statut !== "en_cours" && partages[ref.id]) { navigator.geolocation.clearWatch(partages[ref.id]); delete partages[ref.id]; }
+  if (c.statut === "en_cours") {
+    d.appendChild(el("p", "ok", c.etape === "recupere" ? "📦 Colis récupéré : en route vers la livraison" : c.etape === "arrive" ? "📍 Arrivé au ramassage" : "🛵 En route vers le ramassage"));
+    if (c.etape !== "arrive" && c.etape !== "recupere") d.appendChild(bt("📍 Je suis arrivé au ramassage", "o", function () { ref.update({ etape: "arrive" }); }));
+    if (c.etape !== "recupere") d.appendChild(bt("📦 J’ai récupéré le colis", "g", function () { ref.update({ etape: "recupere" }); }));
+    d.appendChild(boutonPosition(ref));
+  }
   if (c.statut === "en_cours" && c.codeHash) {
     d.appendChild(el("label", "", "Code de livraison (donné par Bayiri)"));
     var ci = el("input"); ci.inputMode = "numeric"; ci.maxLength = 4; ci.placeholder = "4 chiffres"; d.appendChild(ci);
@@ -135,6 +169,7 @@ function ecouter(u) {
     if (unsubC) { unsubC(); unsubC = null; }
     if (!s.exists) { $("hello").textContent = ""; z.textContent = "Aucun profil livreur pour ce compte."; z.hidden = false; return; }
     var d = s.data(); $("hello").textContent = "Bonjour " + d.nom + " !";
+    $("dispo").hidden = d.statut !== "valide"; majDispo(d.disponible === true);
     if (d.statut !== "valide") {
       z.textContent = d.statut === "en_attente" ? "Compte en attente de validation par l’administrateur." : "Votre compte n’est pas actif. Contactez l’administrateur.";
       z.hidden = false; return;
@@ -158,6 +193,10 @@ function ecouter(u) {
 if (!manque($("msg"))) {
   $("tIn").onclick = function () { mode(false); }; $("tUp").onclick = function () { mode(true); };
   $("out").onclick = function () { auth.signOut(); };
+  $("dispo").addEventListener("click", function () {
+    var nouveau = $("dispo").getAttribute("data-v") !== "1";
+    db.collection("livreurs").doc(auth.currentUser.uid).update({ disponible: nouveau }).catch(function () {});
+  });
   $("newPhoto").addEventListener("change", function () {
     var f = $("newPhoto").files[0], m = $("photoMsg");
     if (!f || !auth.currentUser) return;
