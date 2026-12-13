@@ -66,7 +66,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var livreurs = [], codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
 var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
 var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
@@ -150,7 +150,16 @@ function rendreC() {
       if (!c.problemeResolu) d.appendChild(btn("✔ Problème traité", "o", function () { c._ref.update({ problemeResolu: true }); }));
     }
     if (c.note) d.appendChild(el("p", "", "⭐ Avis du client : " + c.note + "/5" + (c.avis ? " — " + c.avis : "")));
-    if (c.codeOk) d.appendChild(el("p", "ok", "✅ Livraison confirmée avec le code du client"));
+    if (c.codeOk) d.appendChild(el("p", "ok", "✅ Livraison confirmée avec le code de livraison"));
+    if (c.capture) {
+      var cv = el("div");
+      cv.appendChild(btn("📸 Voir la capture du paiement", "o", function () {
+        db.collection("captures").doc(c.id).get().then(function (g) {
+          if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { var im = el("img", "pic"); im.src = g.data().img; im.alt = "Capture du paiement"; cv.textContent = ""; cv.appendChild(im); }
+        });
+      }));
+      d.appendChild(cv);
+    }
     if (c.preuve) {
       var pv = el("div");
       pv.appendChild(btn("📷 Voir la photo de livraison", "o", function () {
@@ -162,11 +171,9 @@ function rendreC() {
     }
     contact(d, c.tel);
     if (c.statut !== "livree" && c.statut !== "annulee") {
-      var kb = el("p", "ok", "");
-      d.appendChild(btn("🔑 Voir le code de livraison", "o", function () {
-        db.collection("codesLivraison").doc(c.id).get().then(function (g) { kb.textContent = g.exists ? "🔑 Code de livraison : " + g.data().code : "Code introuvable (ancienne commande)."; });
-      }));
+      var kb = el("p", "ok", codesCache[c.id] ? "🔑 Code de livraison : " + codesCache[c.id] : "🔑 Code de livraison : …");
       d.appendChild(kb);
+      if (!codesCache[c.id]) db.collection("codesLivraison").doc(c.id).get().then(function (g) { codesCache[c.id] = g.exists ? g.data().code : "introuvable"; kb.textContent = "🔑 Code de livraison : " + codesCache[c.id]; }).catch(function () { kb.textContent = "🔑 Code indisponible"; });
       d.appendChild(el("label", "", "Assigner à un livreur"));
       var s = el("select"); s.appendChild(new Option(valides.length ? "— Choisir un livreur —" : "Aucun livreur validé", ""));
       valides.forEach(function (l) { s.appendChild(new Option(l.nom, l.id, false, l.id === c.livreurId)); });

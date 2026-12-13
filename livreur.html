@@ -81,7 +81,7 @@ function mission(c, ref) {
   if (carteUrl(c.posDepart)) d.appendChild(lien("📍 Position de ramassage", c.posDepart));
   if (carteUrl(c.posArrivee)) d.appendChild(lien("📍 Position de livraison", c.posArrivee));
   if (c.statut === "en_cours" && c.codeHash) {
-    d.appendChild(el("label", "", "Code donné par le client à la remise"));
+    d.appendChild(el("label", "", "Code de livraison (donné par Bayiri)"));
     var ci = el("input"); ci.inputMode = "numeric"; ci.maxLength = 4; ci.placeholder = "4 chiffres"; d.appendChild(ci);
     d.appendChild(el("label", "", "📷 Photo du colis livré"));
     var ph = el("input"); ph.type = "file"; ph.accept = "image/*"; ph.setAttribute("capture", "environment"); d.appendChild(ph);
@@ -92,7 +92,7 @@ function mission(c, ref) {
       if (!f) { er.textContent = "Prenez d’abord la photo du colis livré."; er.hidden = false; return; }
       bb.disabled = true; er.hidden = true;
       sha(propre(ci.value, 4) + ":" + ref.id).then(function (h) {
-        if (h !== c.codeHash) { er.textContent = "Code incorrect. Demandez-le au client."; er.hidden = false; bb.disabled = false; return; }
+        if (h !== c.codeHash) { er.textContent = "Code incorrect. Demandez-le à Bayiri."; er.hidden = false; bb.disabled = false; return; }
         return compresser(f).then(function (img) {
           return db.collection("preuves").doc(ref.id).set({ livreurId: auth.currentUser.uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
         }).then(function () { return ref.update({ statut: "livree", codeOk: true, preuve: true }); });

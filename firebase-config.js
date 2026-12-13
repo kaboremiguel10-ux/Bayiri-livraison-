@@ -7,10 +7,13 @@ var FIREBASE_CONFIG = {
 };
 // Lien d’invitation du groupe WhatsApp des livreurs (WhatsApp > groupe > Inviter via un lien). Laissez vide pour le masquer.
 var GROUPE_WHATSAPP = "";
+// Protection contre les faux envois (facultatif) : clé reCAPTCHA v3 de Firebase > App Check. Laissez vide au début.
+var APPCHECK_SITE_KEY = "";
 var db = null, auth = null;
 try {
   if (FIREBASE_CONFIG.apiKey && window.firebase) {
     firebase.initializeApp(FIREBASE_CONFIG);
+    if (APPCHECK_SITE_KEY && firebase.appCheck) firebase.appCheck().activate(APPCHECK_SITE_KEY, true);
     db = firebase.firestore();
     auth = firebase.auth();
   }
@@ -51,4 +54,26 @@ function installateur(btnId, tipId) {
   });
   var x = tip && tip.querySelector("button");
   if (x) x.addEventListener("click", function () { tip.hidden = true; ecrire(); });
+}
+
+function sha(t) {
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function (b) {
+    return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+  });
+}
+
+function reduire(f, max, q) {
+  return new Promise(function (ok, ko) {
+    var r = new FileReader();
+    r.onload = function () {
+      var i = new Image();
+      i.onload = function () {
+        var k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement("canvas");
+        c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+        c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", q));
+      };
+      i.onerror = ko; i.src = r.result;
+    };
+    r.onerror = ko; r.readAsDataURL(f);
+  });
 }

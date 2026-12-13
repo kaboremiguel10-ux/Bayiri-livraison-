@@ -190,12 +190,15 @@ h3.step:first-child{margin-top:0}
 <a class="btn o" id="payBtn" href="#">Ouvrir le composeur</a>
 <button class="loc" id="copyUssd" type="button">📋 Copier le code</button>
 <p class="note">Si le composeur ne s’ouvre pas, copiez le code et collez-le dans l’application Téléphone.</p>
-<label for="ref">Référence de la transaction (reçue par SMS)</label>
+<label for="capture">📸 Capture d’écran de la confirmation de paiement</label>
+<input id="capture" type="file" accept="image/*">
+<p class="note">Après le paiement, faites une capture d’écran du message de confirmation et ajoutez-la ici. Elle est obligatoire pour valider la commande.</p>
+<label for="ref">Référence de la transaction (facultatif)</label>
 <input id="ref" maxlength="30" placeholder="Ex. : MP240101.1234.A12345">
-<p class="note">Payez avant ou après la course, puis collez ici la référence reçue par SMS.</p>
 </div>
 <p class="note" id="info"></p>
 <p class="err" id="err" hidden>Créez d’abord votre compte, puis indiquez les deux adresses.</p>
+<p class="err" id="cloudErr" hidden></p>
 <div class="bar"><div><small>Total à payer</small><span class="total" id="total"></span></div><button class="btn g" id="envoyer" type="button">Commander sur WhatsApp</button></div>
 <p class="note">Ne communiquez jamais de code secret ou de mot de passe.</p>
 </div>
@@ -377,16 +380,26 @@ function majPaiement() {
   var panel = $("panelPay");
   panel.hidden = mode === "Espèces";
   if (panel.hidden) return;
-  var om = mode === "Orange Money", wave = mode === "Wave", num = om ? NUM_OM : wave ? NUM_WAVE : NUM_MOOV;
-  // Orange Money : le code est prêt avec le numéro et le montant (*144*10*numéro*montant#)
-  var ussd = om ? "*144*10*" + NUM_OM + (m ? "*" + m : "") + "#" : "*555#";
-  $("payTxt").textContent = om
-    ? (m ? "Payez " + fcfa(m) : "Payez le montant convenu") + " par Orange Money : appuyez sur le bouton, le code est déjà prêt avec le numéro " + NUM_OM + (m ? " et le montant" : "") + ". Validez, puis saisissez votre code secret Orange Money sur votre téléphone."
-    : (m ? "Envoyez " + fcfa(m) : "Envoyez le montant convenu") + " par " + mode + " au " + num +
-      (wave ? ". Ouvrez l’application Wave, choisissez « Envoyer », saisissez ce numéro puis le montant." : ". Dans le composeur, choisissez « Transfert d’argent », saisissez ce numéro puis le montant.");
-  $("payBtn").hidden = wave; $("copyUssd").hidden = wave; $("copyUssd").setAttribute("data-c", ussd); $("copyUssd").textContent = "📋 Copier " + ussd;
-  $("payBtn").href = "tel:" + ussd.replace("#", "%23");
-  $("payBtn").textContent = om ? "📞 Payer " + (m ? fcfa(m) + " " : "") + "par Orange Money" : "📞 Ouvrir " + mode + " (*555#)";
+  var om = mode === "Orange Money", wave = mode === "Wave", moov = mode === "Moov Money";
+  // Orange : *144*10*numéro*montant#   Moov (Telmob) : *555*2*1*numéro*montant#
+  var ussd = om ? "*144*10*" + NUM_OM + (m ? "*" + m : "") + "#" : moov ? "*555*2*1*" + NUM_MOOV + (m ? "*" + m : "") + "#" : "";
+  var mt = m ? fcfa(m) : "le montant convenu";
+  $("payTxt").textContent = wave
+    ? "Envoyez " + mt + " au " + NUM_WAVE + " avec l’application Wave (bouton ci-dessous), puis ajoutez la capture d’écran de la confirmation."
+    : "Payez " + mt + " par " + mode + " : appuyez sur le bouton, le code est déjà prêt avec le numéro " + (om ? NUM_OM : NUM_MOOV) + (m ? " et le montant" : "") + ". Validez, saisissez votre code secret sur votre téléphone, puis ajoutez la capture d’écran de la confirmation.";
+  var pb = $("payBtn"), cp = $("copyUssd");
+  cp.hidden = false;
+  if (wave) {
+    var ua = navigator.userAgent, android = /android/i.test(ua), ios = /iphone|ipad|ipod/i.test(ua);
+    pb.hidden = !(android || ios);
+    pb.href = android ? "intent://open#Intent;scheme=wave;package=com.wave.personal;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.wave.personal;end" : "wave://";
+    pb.textContent = "🌊 Ouvrir l’application Wave";
+    cp.setAttribute("data-c", NUM_WAVE); cp.textContent = "📋 Copier le numéro Wave " + NUM_WAVE;
+  } else {
+    pb.hidden = false; pb.href = "tel:" + ussd.replace(/#/g, "%23");
+    pb.textContent = "📞 Payer " + (m ? fcfa(m) + " " : "") + "par " + mode;
+    cp.setAttribute("data-c", ussd); cp.textContent = "📋 Copier " + ussd;
+  }
 }
 $("dist").addEventListener("change", majPaiement);
 $("type").addEventListener("change", majPaiement);
@@ -492,22 +505,30 @@ function enregistrerClient() {
   if (!db || !auth) return;
   auth.signInAnonymously().then(function (c) { if (c && c.user) saveClient(c.user.uid); }).catch(function (e) { dbg(e); });
 }
-function cloud(d, a, msg) {
-  if (!db || !auth || !profil) return;
+function montrerErreurCloud(e) {
+  var z = $("cloudErr");
+  z.textContent = "⚠ Votre message WhatsApp est parti, mais la commande n’a pas pu être enregistrée dans l’application (" + ((e && (e.code || e.message)) || "erreur") + "). Elle sera traitée via WhatsApp.";
+  z.hidden = false;
+}
+function cloud(d, a, msg, codeLiv, cap) {
+  if (!db || !auth || !profil) { montrerErreurCloud({ code: "service indisponible" }); return; }
   var code = reduc() ? promoOk : "", remise = code ? promoVal : 0, total = montant();
-  var codeLiv = (function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); })();
   var type = $("type").value, pay = modePay(), ref = propre($("ref").value, 30), det = propre($("details").value, 400), pd = positions.depart, pa = positions.arrivee;
+  $("cloudErr").hidden = true;
   auth.signInAnonymously().then(function (c) {
-    if (c && c.user) saveClient(c.user.uid);
+    var uid = c.user.uid;
+    saveClient(uid);
     if (code) db.collection("promos_utilises").doc(cleCode(code)).set({ code: code, tel: String(profil.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
     var cmd = db.collection("commandes").doc();
     return sha(codeLiv + ":" + cmd.id).then(function (h) {
-      var b = db.batch();
-      b.set(cmd, { clientUid: c.user.uid, promo: code, remise: remise, nom: profil.nom, tel: profil.tel, type: type, depart: d, arrivee: a, posDepart: pd, posArrivee: pa, montant: total, paiement: pay, ref: ref, details: det, message: msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
-      b.set(db.collection("codesLivraison").doc(cmd.id), { clientUid: c.user.uid, code: codeLiv });
-      return b.commit();
+      return cmd.set({ clientUid: uid, promo: code, remise: remise, nom: profil.nom, tel: profil.tel, type: type, depart: d, arrivee: a, posDepart: pd, posArrivee: pa, montant: total, paiement: pay, ref: ref, capture: !!cap, details: det, message: msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
+    }).then(function () {
+      db.collection("codesLivraison").doc(cmd.id).set({ clientUid: uid, code: codeLiv }).catch(dbg);
+      if (cap) reduire(cap, 900, 0.7).then(function (img) {
+        return db.collection("captures").doc(cmd.id).set({ clientUid: uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
+      }).catch(dbg);
     });
-  }).catch(function (e) { dbg(e); });
+  }).catch(function (e) { dbg(e); montrerErreurCloud(e); });
 }
 $("copyUssd").addEventListener("click", function () {
   var c = $("copyUssd").getAttribute("data-c"), b = $("copyUssd");
@@ -515,8 +536,11 @@ $("copyUssd").addEventListener("click", function () {
 });
 $("envoyer").addEventListener("click", function () {
   var depart = propre($("depart").value, 120), arrivee = propre($("arrivee").value, 120);
-  if (!profil || !depart || !arrivee) { $("err").hidden = false; return; }
+  if (!profil || !depart || !arrivee) { $("err").textContent = "Créez d’abord votre compte, puis indiquez les deux adresses."; $("err").hidden = false; return; }
+  var cap = $("capture").files[0];
+  if (modePay() !== "Espèces" && !cap) { $("err").textContent = "Ajoutez la capture d’écran de votre paiement (dans le cadre de paiement ci-dessus)."; $("err").hidden = false; return; }
   $("err").hidden = true;
+  var codeLiv = (function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); })();
   var msg = "Bonjour, je souhaite une livraison.\nNom : " + profil.nom + "\nTéléphone : " + profil.tel +
             "\nType : " + $("type").value + "\nRamassage : " + depart + (positions.depart ? "\nPosition ramassage : " + positions.depart : "") +
             "\nLivraison : " + arrivee + (positions.arrivee ? "\nPosition livraison : " + positions.arrivee : "") +
@@ -524,9 +548,10 @@ $("envoyer").addEventListener("click", function () {
             (modePay() !== "Espèces" && propre($("ref").value, 30) ? "\nRéférence : " + propre($("ref").value, 30) : "") +
             "\nDétails : " + propre($("details").value, 400) + extrasMsg();
   sauverCmd(depart, arrivee);
-  cloud(depart, arrivee, msg);
+  cloud(depart, arrivee, msg, codeLiv, cap);
   resetPromo();
-  ouvrirWhatsApp(msg);
+  $("capture").value = "";
+  ouvrirWhatsApp(msg + "\n\n🔑 Code de livraison : " + codeLiv + (cap ? "\n📸 Capture de paiement jointe dans l’application" : ""));
 });
 
 profil = lire();
@@ -605,10 +630,6 @@ function renderSuivi(snap) {
     }
     var suite = (c.statut === "assignee" || c.statut === "en_cours") && c.livreurNom ? " : " + c.livreurNom : "";
     d.appendChild(el2("p", "", (TXT[c.statut] || c.statut) + suite));
-    if (c.statut !== "livree" && c.statut !== "annulee") {
-      var pc = el2("p", "ok", "🔑 Code de livraison : …"); d.appendChild(pc);
-      db.collection("codesLivraison").doc(c._id).get().then(function (g) { if (g.exists) pc.textContent = "🔑 Code de livraison : " + g.data().code + " — donnez-le au livreur quand vous recevez le colis."; else pc.hidden = true; }).catch(function () { pc.hidden = true; });
-    }
     if (c.statut === "nouvelle") {
       var an = el2("button", "btn r", "Annuler la commande"); an.type = "button";
       an.addEventListener("click", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }).catch(dbg); });

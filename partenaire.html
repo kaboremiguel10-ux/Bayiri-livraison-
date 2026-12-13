@@ -130,30 +130,31 @@ function envoyer() {
     var l = lignes[i];
     if (!propre(l.nom.value, 60) || !propre(l.adr.value, 120) || t8(l.tel.value).length < 8) { e.textContent = "Livraison " + (i + 1) + " : renseignez le nom, un téléphone valide et l’adresse."; e.hidden = false; return; }
   }
-  var pay = $("pPay").value, type = $("pType").value, lot = String(Date.now()), total = 0, resume = "🏢 " + part.entreprise + " : " + lignes.length + " livraison(s) (" + type + ")" + NL + "Ramassage : " + dep;
+  var pay = $("pPay").value, type = $("pType").value, lot = String(Date.now()), total = 0;
+  var codes = lignes.map(function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); });
+  var resume = "🏢 " + part.entreprise + " : " + lignes.length + " livraison(s) (" + type + ")" + NL + "Ramassage : " + dep;
   var items = lignes.map(function (l, i) {
-    var p = prixLigne(l); total += p;
-    var o = { nom: propre(l.nom.value, 60), tel: propre(l.tel.value, 20), adr: propre(l.adr.value, 120), det: propre(l.det.value, 200), prix: p, exp: l.exp.checked };
-    resume += NL + (i + 1) + ". " + o.nom + " " + o.tel + " → " + o.adr + " (" + (p ? fc(p) : "à convenir") + ")";
+    var pr = prixLigne(l); total += pr;
+    var o = { nom: propre(l.nom.value, 60), tel: propre(l.tel.value, 20), adr: propre(l.adr.value, 120), det: propre(l.det.value, 200), prix: pr, exp: l.exp.checked };
+    resume += NL + (i + 1) + ". " + o.nom + " " + o.tel + " → " + o.adr + " (" + (pr ? fc(pr) : "à convenir") + ") 🔑 " + codes[i];
     return o;
   });
   resume += NL + "Paiement : " + (pay === "Facture" ? "Facture mensuelle" : pay) + NL + "Total : " + fc(total);
   window.open("https://wa.me/" + NUMERO + "?text=" + encodeURIComponent(resume), "_blank", "noopener,noreferrer");
   $("envoyer").disabled = true;
-  var codes = items.map(function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); });
   var refs = items.map(function () { return db.collection("commandes").doc(); });
   Promise.all(items.map(function (o, i) { return sha(codes[i] + ":" + refs[i].id); })).then(function (hs) {
     var b = db.batch(), t = firebase.firestore.FieldValue.serverTimestamp();
     items.forEach(function (o, i) {
       var msg = "🏢 " + part.entreprise + " (" + part.tel + ")" + NL + type + NL + "Ramassage : " + dep + NL + "Livraison : " + o.adr + NL + "Destinataire : " + o.nom + " " + o.tel + (o.det ? NL + "Détails : " + o.det : "");
       b.set(refs[i], { clientUid: uid, entreprise: part.entreprise, nom: part.entreprise, tel: part.tel, destNom: o.nom, destTel: o.tel, type: type, depart: dep, arrivee: o.adr, posDepart: "", posArrivee: "", montant: o.prix, paiement: pay, ref: "", details: o.det + (o.exp ? " (Express)" : ""), message: msg, statut: "nouvelle", payeConfirme: false, promo: "", remise: 0, lot: lot, codeHash: hs[i], cree: t });
-      b.set(db.collection("codesLivraison").doc(refs[i].id), { clientUid: uid, code: codes[i] });
     });
     return b.commit();
   }).then(function () {
+    items.forEach(function (o, i) { db.collection("codesLivraison").doc(refs[i].id).set({ clientUid: uid, code: codes[i] }).catch(function () {}); });
     $("pOk").textContent = "✅ " + items.length + " commande(s) envoyée(s). Suivez-les dans « Mes commandes »."; $("pOk").hidden = false;
     remettreAZero(); onglet("M"); $("pOk").hidden = false;
-  }).catch(function () { e.textContent = "Envoi impossible. Vérifiez votre connexion et réessayez."; e.hidden = false; })
+  }).catch(function (er) { e.textContent = "Envoi impossible (" + (er && (er.code || er.message) || "erreur") + "). Vos livraisons ont été envoyées sur WhatsApp : elles seront traitées."; e.hidden = false; })
     .then(function () { $("envoyer").disabled = false; });
 }
 function carte(c) {
@@ -168,17 +169,6 @@ function carte(c) {
       db.collection("photos").doc(c.livreurId).get().then(function (g) { if (g.exists && /^data:image\/jpeg;base64,/.test(g.data().img || "")) { av.src = g.data().img; av.hidden = false; } }).catch(function () {});
     }
     if (c.livreurTel) d.appendChild(lien("📞 " + c.livreurNom + " · " + c.livreurTel, telHref(c.livreurTel), "btn o sm"));
-  }
-  if (c.statut !== "livree" && c.statut !== "annulee") {
-    var k = el("p", "ok", "");
-    d.appendChild(btn("🔑 Code de livraison", "o", function () {
-      db.collection("codesLivraison").doc(c._id).get().then(function (g) {
-        if (!g.exists) { k.textContent = "Code introuvable."; return; }
-        var code = g.data().code; k.textContent = "Code : " + code;
-        if (c.destTel) k.appendChild(lien("📤 Envoyer au destinataire", "https://wa.me/" + waNum(c.destTel) + "?text=" + encodeURIComponent("Bonjour, votre livraison " + part.entreprise + " arrive. Donnez ce code au livreur à la réception : " + code), "btn o sm"));
-      });
-    }));
-    d.appendChild(k);
   }
   if (c.statut === "livree" && c.preuve) {
     var pv = el("div");
