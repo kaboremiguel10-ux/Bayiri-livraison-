@@ -143,8 +143,8 @@ function rendreC() {
       if (c.destTel) d.appendChild(lien("📞 Destinataire", telHref(c.destTel), "btn o sm"));
     } else d.appendChild(el("p", "", "👤 " + c.nom));
     d.appendChild(el("p", "", "📍 Ramassage : " + c.depart)); d.appendChild(el("p", "", "🏁 Livraison : " + c.arrivee));
-    if (carteUrl(c.posDepart)) d.appendChild(lien("Carte ramassage", c.posDepart, "btn o sm"));
-    if (carteUrl(c.posArrivee)) d.appendChild(lien("Carte livraison", c.posArrivee, "btn o sm"));
+    d.appendChild(miniCarte("Ramassage" + (c.precDepart ? " (±" + c.precDepart + " m)" : ""), c.posDepart));
+    d.appendChild(miniCarte("Livraison" + (c.precArrivee ? " (±" + c.precArrivee + " m)" : ""), c.posArrivee));
     if (c.details) d.appendChild(el("p", "", "📝 " + c.details));
     d.appendChild(el("p", "", "💰 " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ Paiement reçu" : " · ⏳ À confirmer")));
     if (c.promo) {

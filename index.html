@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#1f7a4d">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -142,11 +143,13 @@ h3.step:first-child{margin-top:0}
 <label for="depart">Adresse de ramassage</label>
 <input id="depart" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="depart">📍 Utiliser ma position</button>
+<button class="loc" type="button" data-carte="depart">🗺️ Placer sur la carte</button>
 <p class="err" id="locErr_depart" hidden></p>
 <div class="chips" id="adr_depart"></div>
 <label for="arrivee">Adresse de livraison</label>
 <input id="arrivee" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="arrivee">📍 Utiliser ma position</button>
+<button class="loc" type="button" data-carte="arrivee">🗺️ Placer sur la carte</button>
 <p class="err" id="locErr_arrivee" hidden></p>
 <div class="chips" id="adr_arrivee"></div>
 <label for="details">Détails (facultatif)</label>
@@ -260,6 +263,11 @@ h3.step:first-child{margin-top:0}
 <details><summary>Comment payer ?</summary><p>En espèces, Orange Money, Moov Money ou Wave.</p></details>
 
 </div>
+<div id="carteModal" hidden style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column">
+<div style="padding:10px;display:flex;gap:8px;align-items:center"><b id="carteTitre" style="flex:1">Placez le repère</b><button class="btn o" id="carteAnnuler" type="button" style="width:auto;margin:0">Annuler</button></div>
+<div id="carte" style="flex:1"></div>
+<div style="padding:10px"><p class="note" id="carteInfo">Touchez la carte pour placer le repère, puis faites-le glisser pour l’ajuster.</p><button class="btn g" id="carteOk" type="button">✅ Valider ce point</button></div>
+</div>
 <a class="wa" id="waFloat" href="#" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">💬</a>
 
 <footer>Bayiri livreur 🇧🇫 · Espèces · Orange Money · Moov Money · Wave · <a href="conditions.html">Conditions et confidentialité</a></footer>
@@ -270,6 +278,7 @@ h3.step:first-child{margin-top:0}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // À MODIFIER : votre numéro WhatsApp avec l'indicatif, sans + ni espaces (Burkina Faso = 226)
 var NUMERO = "22666912355";
@@ -422,21 +431,35 @@ Array.prototype.forEach.call(document.querySelectorAll(".loc[data-cible]"), func
       : "Position introuvable. Activez le GPS, ou saisissez l’adresse.";
     e.hidden = false;
   }
-  function chercher(precis) {
-    navigator.geolocation.getCurrentPosition(function (p) {
+  function chercher() {
+    var meilleur = null, fini = false, w = null, tempo = null;
+    function terminer() {
+      if (fini) return; fini = true;
+      if (w != null) navigator.geolocation.clearWatch(w);
+      clearTimeout(tempo);
+      if (!meilleur) { echec({ code: 3 }); return; }
+      var p = meilleur;
       positions[cible] = "https://www.google.com/maps?q=" + p.coords.latitude.toFixed(6) + "," + p.coords.longitude.toFixed(6);
-      coords[cible] = { lat: p.coords.latitude, lng: p.coords.longitude }; autoDist();
-      $(cible).value = "Ma position actuelle (GPS)";
-      b.textContent = "✅ Position enregistrée (±" + Math.round(p.coords.accuracy) + " m)"; b.disabled = false;
+      coords[cible] = { lat: p.coords.latitude, lng: p.coords.longitude }; prec[cible] = Math.round(p.coords.accuracy);
+      $(cible).value = "Ma position actuelle (GPS)"; b.disabled = false;
+      b.textContent = "✅ Position enregistrée (±" + prec[cible] + " m)";
+      if (prec[cible] > 80) { e.textContent = "Précision moyenne (±" + prec[cible] + " m). Sortez à l’extérieur et réessayez, ou ajustez avec « 🗺️ Placer sur la carte »."; e.hidden = false; }
+      autoDist();
+    }
+    w = navigator.geolocation.watchPosition(function (p) {
+      if (!meilleur || p.coords.accuracy < meilleur.coords.accuracy) meilleur = p;
+      b.textContent = "⏳ Précision actuelle : ±" + Math.round(meilleur.coords.accuracy) + " m…";
+      if (meilleur.coords.accuracy <= 25) terminer();
     }, function (err) {
-      if (!precis && err && err.code !== 1) { chercher(true); } else { echec(err); }
-    }, { enableHighAccuracy: precis, timeout: 20000, maximumAge: 60000 });
+      if (!meilleur && !fini) { fini = true; clearTimeout(tempo); navigator.geolocation.clearWatch(w); echec(err); }
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    tempo = setTimeout(terminer, 15000);
   }
   b.addEventListener("click", function () {
     e.hidden = true;
     if (!navigator.geolocation) { e.textContent = "La localisation n’est pas disponible sur cet appareil."; e.hidden = false; return; }
     b.disabled = true; b.textContent = "⏳ Recherche de votre position…";
-    chercher(false);
+    chercher();
   });
 });
 
@@ -521,7 +544,7 @@ function envoyerPayload(p) {
     saveClient(uid);
     if (p.code) db.collection("promos_utilises").doc(p.cleCode).set({ code: p.code, tel: String(p.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
     return sha(p.codeLiv + ":" + p.id).then(function (h) {
-      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
+      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
     }).then(function () {
       db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
       if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
@@ -550,7 +573,7 @@ function cloud(d, a, msg, codeLiv, capFile) {
   var code = reduc() ? promoOk : "", p = {
     id: db.collection("commandes").doc().id, code: code, cleCode: code ? cleCode(code) : "", remise: code ? promoVal : 0, total: montant(),
     nom: profil.nom, tel: profil.tel, type: $("type").value, pay: modePay(), ref: propre($("ref").value, 30), det: propre($("details").value, 400),
-    pd: positions.depart, pa: positions.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
+    pd: positions.depart, pa: positions.arrivee, pdAcc: prec.depart, paAcc: prec.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
   };
   $("cloudErr").hidden = true;
   (capFile ? reduire(capFile, 900, 0.7) : Promise.resolve("")).then(function (img) { p.cap = img; return tenter(p); });
@@ -595,19 +618,27 @@ CHOIX.forEach(function (box) {
   });
 });
 // ---- Distance automatique ----
-var coords = { depart: null, arrivee: null };
+var coords = { depart: null, arrivee: null }, prec = { depart: 0, arrivee: 0 };
 function km(a, b) {
   var R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
   var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+var distTok = 0;
 function autoDist() {
   var a = coords.depart, b = coords.arrivee, i = $("distInfo");
   if (!a || !b) { i.hidden = true; return; }
-  var d = km(a, b) * 1.3;
-  $("dist").value = d <= 5 ? String(cfg.d1) : d <= 11 ? String(cfg.d2) : d <= 15 ? String(cfg.d3) : "0";
-  i.textContent = "📏 Distance estimée : environ " + d.toFixed(1).replace(".", ",") + " km (calculée automatiquement, vous pouvez la modifier).";
-  i.hidden = false; majPaiement();
+  var tok = ++distTok;
+  function appliquer(d, route) {
+    if (tok !== distTok) return;
+    $("dist").value = d <= 5 ? String(cfg.d1) : d <= 11 ? String(cfg.d2) : d <= 15 ? String(cfg.d3) : "0";
+    i.textContent = "📏 Distance " + (route ? "par la route" : "estimée") + " : environ " + d.toFixed(1).replace(".", ",") + " km (calculée automatiquement, vous pouvez la modifier).";
+    i.hidden = false; majPaiement();
+  }
+  fetch("https://router.project-osrm.org/route/v1/driving/" + a.lng + "," + a.lat + ";" + b.lng + "," + b.lat + "?overview=false")
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (j && j.routes && j.routes[0]) appliquer(j.routes[0].distance / 1000, true); else appliquer(km(a, b) * 1.3, false); })
+    .catch(function () { appliquer(km(a, b) * 1.3, false); });
 }
 function geocoder(id) {
   var t = propre($(id).value, 120);
@@ -620,6 +651,41 @@ function geocoder(id) {
 ["depart", "arrivee"].forEach(function (id) {
   $(id).addEventListener("input", function () { coords[id] = null; });
   $(id).addEventListener("change", function () { geocoder(id); });
+});
+
+// ---- Choisir un point sur la carte ----
+var carteObj = null, marqueur = null, carteCible = "", pointTmp = null;
+function poserPoint(ll) {
+  pointTmp = { lat: ll.lat, lng: ll.lng };
+  if (!marqueur) { marqueur = L.marker(ll, { draggable: true }).addTo(carteObj); marqueur.on("dragend", function () { var p = marqueur.getLatLng(); pointTmp = { lat: p.lat, lng: p.lng }; }); }
+  else marqueur.setLatLng(ll);
+}
+function ouvrirCarte(id) {
+  if (!window.L) { var z = $("locErr_" + id); z.textContent = "La carte n’a pas pu se charger. Vérifiez votre connexion."; z.hidden = false; return; }
+  carteCible = id; $("carteModal").hidden = false;
+  $("carteTitre").textContent = id === "depart" ? "Où récupérer le colis ?" : "Où livrer le colis ?";
+  var autre = coords[id === "depart" ? "arrivee" : "depart"], centre = coords[id] || autre || { lat: 12.3714, lng: -1.5197 };
+  if (!carteObj) {
+    carteObj = L.map("carte");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(carteObj);
+    carteObj.on("click", function (e) { poserPoint(e.latlng); });
+  }
+  carteObj.setView([centre.lat, centre.lng], coords[id] ? 17 : autre ? 15 : 13);
+  setTimeout(function () { carteObj.invalidateSize(); }, 150);
+  if (marqueur) { marqueur.remove(); marqueur = null; }
+  pointTmp = null;
+  if (coords[id]) poserPoint(L.latLng(coords[id].lat, coords[id].lng));
+  $("carteInfo").textContent = "Touchez la carte pour placer le repère, puis faites-le glisser pour l’ajuster.";
+}
+Array.prototype.forEach.call(document.querySelectorAll("[data-carte]"), function (b) { b.addEventListener("click", function () { ouvrirCarte(b.getAttribute("data-carte")); }); });
+$("carteAnnuler").addEventListener("click", function () { $("carteModal").hidden = true; });
+$("carteOk").addEventListener("click", function () {
+  if (!pointTmp) { $("carteInfo").textContent = "Touchez d’abord la carte pour placer le repère."; return; }
+  var id = carteCible;
+  positions[id] = "https://www.google.com/maps?q=" + pointTmp.lat.toFixed(6) + "," + pointTmp.lng.toFixed(6);
+  coords[id] = { lat: pointTmp.lat, lng: pointTmp.lng }; prec[id] = 0;
+  if (!propre($(id).value, 120) || $(id).value === "Ma position actuelle (GPS)") $(id).value = "Point choisi sur la carte";
+  $("carteModal").hidden = true; autoDist();
 });
 
 // ---- Adresses enregistrées ----

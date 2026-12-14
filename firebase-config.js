@@ -77,3 +77,20 @@ function reduire(f, max, q) {
     r.onerror = ko; r.readAsDataURL(f);
   });
 }
+
+function miniCarte(titre, url) {
+  var box = el("div"), m = /q=(-?[0-9.]+),(-?[0-9.]+)$/.exec(carteUrl(url) || "");
+  if (!m) return box;
+  var lat = +m[1], lng = +m[2], ouvert = false;
+  var b = el("button", "btn o sm", "🗺️ " + titre + " sur la carte"); b.type = "button";
+  b.addEventListener("click", function () {
+    ouvert = !ouvert;
+    Array.prototype.forEach.call(box.querySelectorAll("iframe"), function (x) { x.remove(); });
+    if (ouvert) {
+      var f = el("iframe");
+      f.src = "https://www.openstreetmap.org/export/embed.html?bbox=" + [lng - 0.004, lat - 0.003, lng + 0.004, lat + 0.003].join("%2C") + "&layer=mapnik&marker=" + lat + "%2C" + lng;
+      f.style.cssText = "width:100%;height:220px;border:0;border-radius:10px;margin-top:6px"; f.setAttribute("loading", "lazy"); box.appendChild(f);
+    }
+  });
+  box.insertBefore(b, box.firstChild); return box;
+}

@@ -107,6 +107,7 @@ function mission(c, ref) {
   else d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
   d.appendChild(lien("🧭 Itinéraire vers le ramassage", itin(c.depart, c.posDepart)));
   d.appendChild(lien("🧭 Itinéraire vers la livraison", itin(c.arrivee, c.posArrivee)));
+  d.appendChild(miniCarte("Ramassage", c.posDepart)); d.appendChild(miniCarte("Livraison", c.posArrivee));
   if (c.statut !== "en_cours" && partages[ref.id]) { navigator.geolocation.clearWatch(partages[ref.id]); delete partages[ref.id]; }
   if (c.statut === "en_cours") {
     d.appendChild(el("p", "ok", c.etape === "recupere" ? "📦 Colis récupéré : en route vers la livraison" : c.etape === "arrive" ? "📍 Arrivé au ramassage" : "🛵 En route vers le ramassage"));
