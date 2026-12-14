@@ -176,7 +176,9 @@ function ecouter(u) {
       z.hidden = false; return;
     }
     z.textContent = "Vos courses assignées apparaissent ici."; z.hidden = false;
-    if (typeof GROUPE_WHATSAPP === "string" && GROUPE_WHATSAPP.indexOf("https://chat.whatsapp.com/") === 0) { $("groupe").href = GROUPE_WHATSAPP; $("groupe").hidden = false; }
+    function afficherGroupe(u) { if (u && u.indexOf("https://chat.whatsapp.com/") === 0) { $("groupe").href = u; $("groupe").hidden = false; } }
+    if (typeof GROUPE_WHATSAPP === "string") afficherGroupe(GROUPE_WHATSAPP);
+    db.collection("config").doc("general").get().then(function (g) { if (g.exists) afficherGroupe(g.data().groupeLivreurs); }).catch(function () {});
     unsubC = db.collection("commandes").where("livreurId", "==", u.uid).onSnapshot(function (q) {
       l.textContent = "";
       var docs = q.docs.filter(function (x) { return x.data().statut !== "annulee"; });

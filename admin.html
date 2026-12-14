@@ -47,6 +47,13 @@
 <button class="btn g" id="saveT" type="button">Enregistrer les tarifs</button>
 <p class="ok" id="saveMsg"></p>
 </div>
+<div class="card" style="margin-top:12px"><b>💬 Groupe WhatsApp des livreurs</b>
+<p>Collez le lien d’invitation du groupe. Les livreurs validés verront un bouton pour le rejoindre dans leur application.</p>
+<label for="g_url">Lien du groupe</label><input id="g_url" placeholder="https://chat.whatsapp.com/…" inputmode="url" autocapitalize="off">
+<p class="err" id="gErr" hidden></p><p class="ok" id="gMsg"></p>
+<button class="btn g" id="saveG" type="button">Enregistrer le lien</button>
+<button class="btn o" id="delG" type="button">Retirer le lien</button>
+</div>
 <div class="card" style="margin-top:12px"><b>🎁 Codes promo</b>
 <p>Chaque numéro de téléphone ne peut utiliser un code qu’une seule fois.</p>
 <div id="codesListe"></div>
@@ -66,7 +73,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var livreurs = [], general = {}, retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
 var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
 var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
@@ -231,6 +238,7 @@ function rendreL() {
     var a = el("div", "acts");
     a.appendChild(btn(ouverts[l.id] ? "Masquer la pièce" : "🪪 Voir la pièce", "o", function () { ouverts[l.id] = !ouverts[l.id]; rendreL(); }));
     if (l.statut !== "valide") a.appendChild(btn("✅ Valider", "g", function () { l._ref.update({ statut: "valide" }); }));
+    if (l.statut === "valide" && general.groupeLivreurs) a.appendChild(lien("💬 Envoyer le lien du groupe", "https://wa.me/" + waNum(l.tel) + "?text=" + encodeURIComponent("Bonjour " + l.nom + ", bienvenue chez Bayiri livreur ! Rejoignez le groupe des livreurs : " + general.groupeLivreurs), "btn o"));
     if (l.statut !== "refuse") a.appendChild(btn(l.statut === "valide" ? "⏸ Suspendre" : "✖ Refuser", "r", function () { l._ref.update({ statut: "refuse" }); }));
     d.appendChild(a); d.appendChild(box); z.appendChild(d);
   });
@@ -412,6 +420,15 @@ if (!manque($("msg"))) {
     if (!ok || o.nuitHeure > 23 || o.partLivreur > 100) { $("saveMsg").textContent = "Vérifiez les nombres saisis."; return; }
     db.collection("config").doc("tarifs").set(o).then(function () { $("saveMsg").textContent = "✅ Tarifs enregistrés : visibles tout de suite sur le site."; }).catch(function () { $("saveMsg").textContent = "Enregistrement impossible."; });
   };
+  $("saveG").onclick = function () {
+    var u = propre($("g_url").value, 200), e = $("gErr");
+    if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,}/.test(u)) { e.textContent = "Ce n’est pas un lien de groupe WhatsApp. Il commence par https://chat.whatsapp.com/"; e.hidden = false; $("gMsg").textContent = ""; return; }
+    e.hidden = true;
+    db.collection("config").doc("general").set({ groupeLivreurs: u }, { merge: true }).then(function () { $("gMsg").textContent = "✅ Lien enregistré : les livreurs validés le voient maintenant."; }).catch(function () { e.textContent = "Enregistrement impossible."; e.hidden = false; });
+  };
+  $("delG").onclick = function () {
+    db.collection("config").doc("general").set({ groupeLivreurs: "" }, { merge: true }).then(function () { $("g_url").value = ""; $("gMsg").textContent = "Lien retiré."; $("gErr").hidden = true; });
+  };
   $("addC").onclick = function () {
     var code = propre($("c_code").value, 20).toUpperCase(), m = parseInt($("c_montant").value, 10), e = $("cErr");
     if (!/^[A-Z0-9]{3,20}$/.test(code) || code.indexOf("BYR") === 0 || !(m > 0)) { e.textContent = "Code de 3 à 20 lettres ou chiffres (sans BYR au début) et réduction en FCFA."; e.hidden = false; return; }
@@ -435,6 +452,7 @@ if (!manque($("msg"))) {
       unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("partenaires").onSnapshot(function (s) { partenaires = s.docs.map(doc); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("codes").onSnapshot(function (s) { codes = s.docs.map(doc); rendreR(); }, erreurLecture));
+      unsubs.push(db.collection("config").doc("general").onSnapshot(function (s) { general = s.exists ? s.data() : {}; if (document.activeElement !== $("g_url")) $("g_url").value = general.groupeLivreurs || ""; rendreL(); }, erreurLecture));
       unsubs.push(db.collection("config").doc("tarifs").onSnapshot(function (s) { cfg = s.exists ? s.data() : null; remplirReglages(); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(500).onSnapshot(function (s) {
         s.docChanges().forEach(function (ch) {
