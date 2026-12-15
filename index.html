@@ -104,20 +104,22 @@ h3.step:first-child{margin-top:0}
 <h2 id="compte">Vos coordonnées</h2>
 <div class="card" id="formCompte">
 <p>Une seule fois : ensuite tout est prérempli. Aucun mot de passe.</p>
-<label for="cNom">Nom complet</label>
-<input id="cNom" maxlength="60" autocomplete="name">
-<label for="cMail">Adresse e-mail</label>
-<input id="cMail" type="email" maxlength="100" autocomplete="email">
-<label for="cTel">Téléphone</label>
+<label for="cPrenom">Prénom</label>
+<input id="cPrenom" maxlength="40" autocomplete="given-name">
+<label for="cNom">Nom</label>
+<input id="cNom" maxlength="40" autocomplete="family-name">
+<label for="cTel">Numéro de téléphone</label>
 <input id="cTel" type="tel" maxlength="20" autocomplete="tel" placeholder="Ex. : 70 00 00 00">
 <label for="cQuartier">Quartier</label>
-<input id="cQuartier" maxlength="80" autocomplete="address-level2">
+<input id="cQuartier" maxlength="80" autocomplete="address-level2" placeholder="Ex. : Ouaga 2000, Tampouy, Zogona…">
+<label for="cMail">Adresse e-mail (facultatif)</label>
+<input id="cMail" type="email" maxlength="100" autocomplete="email" placeholder="Utile pour les entreprises : reçus et factures">
 <label class="chk"><input type="checkbox" id="cOk"><span>J’accepte que mes informations soient utilisées pour traiter mes livraisons.</span></label>
 <p class="err" id="cErr" hidden></p>
 <br>
 <button class="btn g" id="cBtn" type="button">Créer mon compte</button>
 <p class="note">En créant un compte, vous acceptez les <a href="conditions.html">conditions et la politique de confidentialité</a>.</p>
-<p class="note">Aucun mot de passe n’est demandé. Vos informations restent sur votre téléphone et ne sont transmises que lorsque vous envoyez un message sur WhatsApp.</p>
+<p class="note">Aucun mot de passe. Seul l’e-mail est facultatif.</p>
 </div>
 <div class="card" id="cardProfil" hidden>
 <p class="ok" id="bienvenue"></p>
@@ -311,32 +313,31 @@ function afficher() {
   rendre();
   if (has) {
     $("bienvenue").textContent = "Bienvenue, " + profil.nom + " !";
-    $("resume").textContent = profil.mail + " · " + profil.tel + " · " + profil.quartier;
-    if (!$("arrivee").value) $("arrivee").value = profil.quartier;
+    $("resume").textContent = profil.tel + (profil.quartier ? " · " + profil.quartier : "") + (profil.mail ? " · " + profil.mail : "");
+    if (profil.quartier && !$("arrivee").value) $("arrivee").value = profil.quartier;
   }
 }
 
 $("cBtn").addEventListener("click", function () {
-  var nom = propre($("cNom").value, 60), mail = propre($("cMail").value, 100),
-      tel = propre($("cTel").value, 20), q = propre($("cQuartier").value, 80), e = $("cErr");
-  var mailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail);
-  var telOk = tel.replace(/[\s.-]/g, "").length >= 8;
-  var msg = !nom ? "Indiquez votre nom." : !mailOk ? "Adresse e-mail invalide." :
-            !telOk ? "Numéro de téléphone invalide." : !q ? "Indiquez votre quartier." :
+  var prenom = propre($("cPrenom").value, 40), nom = propre($("cNom").value, 40), tel = propre($("cTel").value, 20), mail = propre($("cMail").value, 100), q = propre($("cQuartier").value, 80), e = $("cErr");
+  var telOk = tel.replace(/[^0-9]/g, "").length >= 8;
+  var mailKo = mail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail);
+  var msg = !prenom ? "Indiquez votre prénom." : !nom ? "Indiquez votre nom." : !telOk ? "Numéro de téléphone invalide (8 chiffres minimum)." : !q ? "Indiquez votre quartier." :
+            mailKo ? "Adresse e-mail invalide (ou laissez-la vide)." :
             !$("cOk").checked ? "Veuillez accepter pour continuer." : "";
   if (msg) { e.textContent = msg; e.hidden = false; return; }
   e.hidden = true;
-  profil = { nom: nom, mail: mail, tel: tel, quartier: q };
+  profil = { nom: prenom + " " + nom, prenom: prenom, nomFamille: nom, tel: tel, quartier: q, mail: mail };
   ecrire(profil);
   enregistrerClient();
   afficher();
   aller(2);
-  ouvrirWhatsApp("Bonjour, je viens de créer mon compte.\nNom : " + nom + "\nE-mail : " + mail + "\nTéléphone : " + tel + "\nQuartier : " + q);
+  ouvrirWhatsApp("Bonjour, je viens de créer mon compte.\nPrénom : " + prenom + "\nNom : " + nom + "\nTéléphone : " + tel + "\nQuartier : " + q + (mail ? "\nE-mail : " + mail : ""));
 });
 
 $("cOut").addEventListener("click", function () {
   effacer(); profil = null;
-  ["cNom", "cMail", "cTel", "cQuartier"].forEach(function (i) { $(i).value = ""; });
+  ["cPrenom", "cNom", "cTel", "cQuartier", "cMail"].forEach(function (i) { $(i).value = ""; });
   $("cOk").checked = false; afficher();
 });
 
@@ -524,7 +525,7 @@ $('share').addEventListener('click', function () {
 function dbg(e) { console.error(e); if (location.hash === "#debug") window.alert("Erreur Firebase : " + (e && (e.code || e.message))); }
 function saveClient(uid) {
   if (!db || !profil) return;
-  db.collection("clients").doc(uid).set({ nom: profil.nom, mail: profil.mail, tel: profil.tel, quartier: profil.quartier, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) { dbg(e); });
+  db.collection("clients").doc(uid).set({ nom: profil.nom, prenom: profil.prenom || "", nomFamille: profil.nomFamille || "", tel: profil.tel, quartier: profil.quartier || "", mail: profil.mail || "", cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(function (e) { dbg(e); });
 }
 function enregistrerClient() {
   if (!db || !auth) return;

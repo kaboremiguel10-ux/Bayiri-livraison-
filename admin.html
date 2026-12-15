@@ -246,12 +246,13 @@ function rendreL() {
 function rendreK() {
   var z = $("clis"); z.textContent = "";
   var q = propre($("rech").value, 40).toLowerCase();
-  var liste = clients.filter(function (c) { return !q || (c.nom + " " + c.tel + " " + c.quartier + " " + c.mail).toLowerCase().indexOf(q) >= 0; });
+  var liste = clients.filter(function (c) { return !q || (c.nom + " " + c.tel + " " + (c.quartier || "") + " " + (c.mail || "")).toLowerCase().indexOf(q) >= 0; });
   if (!liste.length) z.appendChild(el("p", "", clients.length ? "Aucun résultat." : "Aucun client inscrit pour le moment."));
   liste.forEach(function (c) {
     var d = el("div", "card");
     d.appendChild(el("b", "", c.nom)); d.appendChild(el("span", "note", " inscrit " + quand(c.cree)));
-    d.appendChild(el("p", "", "📍 " + c.quartier)); d.appendChild(el("p", "", "✉ " + c.mail));
+    if (c.quartier) d.appendChild(el("p", "", "📍 " + c.quartier));
+    if (c.mail) d.appendChild(el("p", "", "✉ " + c.mail));
     contact(d, c.tel); z.appendChild(d);
   });
 }
