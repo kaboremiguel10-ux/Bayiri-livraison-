@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Règles des livreurs – Bayiri livreur</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+</head>
+<body><div class="wrap">
+<nav><span>📜 Règles des livreurs</span><a href="livreur.html">Retour à mon application</a></nav>
+<h2>Votre travail</h2>
+<div class="card">
+<p><b>Prise en charge.</b> Quand une course vous est assignée, appuyez sur « Je prends en charge », puis signalez « arrivé au ramassage » et « colis récupéré ».</p>
+<p><b>Respect du client.</b> Soyez poli et ponctuel. Appelez le client ou le destinataire si vous ne trouvez pas l’adresse.</p>
+<p><b>Colis.</b> Ne l’ouvrez jamais. Refusez et prévenez Bayiri si le contenu semble dangereux ou illégal.</p>
+<p><b>Sécurité.</b> Respectez le code de la route et portez un casque. Aucune course ne vaut un accident.</p>
+</div>
+<h2>Confirmer une livraison</h2>
+<div class="card">
+<p><b>Code de livraison.</b> Bayiri vous donne un code à 4 chiffres pour chaque course. Saisissez-le dans votre application à la remise du colis.</p>
+<p><b>Photo.</b> La photo du colis livré est obligatoire. Elle protège le client et vous-même en cas de litige.</p>
+<p><b>Jamais avant.</b> Ne confirmez jamais une livraison avant d’avoir remis le colis.</p>
+</div>
+<h2>Argent</h2>
+<div class="card">
+<p><b>Votre part.</b> Vous recevez <span id="part">une part</span> du prix de chaque course livrée. Le détail est dans « Mes gains » de votre application.</p>
+<p><b>Espèces.</b> L’argent encaissé appartient à Bayiri. Reversez-le selon les consignes de l’administrateur.</p>
+<p><b>Paiements en dehors de l’application.</b> Interdits : ne demandez jamais d’argent en plus au client.</p>
+</div>
+<h2>Données et confidentialité</h2>
+<div class="card">
+<p>Les numéros et adresses des clients ne servent que pour la livraison. Ne les utilisez pas pour autre chose et ne les partagez pas.</p>
+</div>
+<h2>En cas de problème</h2>
+<div class="card">
+<p>Accident, retard, colis abîmé, client absent, adresse introuvable : prévenez Bayiri tout de suite par le groupe WhatsApp ou par appel.</p>
+<p>Un manquement grave (vol, fausse confirmation, comportement dangereux) peut entraîner la suspension du compte.</p>
+</div>
+<p class="note">Document modèle : à adapter par Bayiri livreur (paiement, délais de reversement, assurance) avant de le faire signer aux livreurs.</p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+if (db) db.collection("config").doc("tarifs").get().then(function (d) {
+  if (d.exists && typeof d.data().partLivreur === "number") $("part").textContent = d.data().partLivreur + " %";
+}).catch(function () {});
+</script>
+</body></html>

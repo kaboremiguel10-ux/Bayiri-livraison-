@@ -34,6 +34,7 @@
 <div id="main" hidden>
 <div class="tabs"><button id="tN" class="on" type="button">Nouvelles livraisons</button><button id="tM" type="button">Mes commandes</button><button id="tF" type="button">Relevé du mois</button></div>
 <div id="vN">
+<div class="card" id="ferme" hidden style="border-left:5px solid #c0392b;margin-bottom:12px"><b>🔒 Service fermé</b><p id="fermeMsg"></p></div>
 <div class="card">
 <label for="pType">Type de livraison</label>
 <select id="pType"><option>Colis / paquet</option><option>Repas</option><option>Courses</option><option>Documents</option><option>Autre</option></select>
@@ -122,8 +123,16 @@ function ajouterLigne(pref) {
 }
 function btn(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
 function remettreAZero() { $("lignes").textContent = ""; lignes = []; ajouterLigne(); }
+function majFerme() {
+  var f = !serviceOuvert();
+  $("ferme").hidden = !f;
+  $("fermeMsg").textContent = SERVICE.msg || ("Nous ne prenons pas de commandes pour le moment" + (SERVICE.auto ? " : réouverture à " + SERVICE.debut + " h." : "."));
+  $("envoyer").disabled = f;
+}
+var ferme_init = false;
 function envoyer() {
   var e = $("pErr"); e.hidden = true; $("pOk").hidden = true;
+  if (!serviceOuvert()) { e.textContent = "Le service est fermé pour le moment."; e.hidden = false; return; }
   var dep = propre($("pDepart").value, 120);
   if (!dep) { e.textContent = "Indiquez l’adresse de ramassage."; e.hidden = false; return; }
   for (var i = 0; i < lignes.length; i++) {
@@ -151,6 +160,7 @@ function envoyer() {
     });
     return b.commit();
   }).then(function () {
+    alerteAdmin("🏢 Commandes d’entreprise", items.length + " livraison(s) à traiter.");
     items.forEach(function (o, i) { db.collection("codesLivraison").doc(refs[i].id).set({ clientUid: uid, code: codes[i] }).catch(function () {}); });
     $("pOk").textContent = "✅ " + items.length + " commande(s) envoyée(s). Suivez-les dans « Mes commandes »."; $("pOk").hidden = false;
     remettreAZero(); onglet("M"); $("pOk").hidden = false;
@@ -218,6 +228,7 @@ function exporterReleve() {
 }
 function ecouter(u) {
   uid = u.uid;
+  if (!ferme_init) { ferme_init = true; chargerPublic(majFerme); setInterval(majFerme, 60000); }
   db.collection("config").doc("tarifs").get().then(function (d) {
     if (!d.exists) return; var x = d.data();
     ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure"].forEach(function (k) { if (typeof x[k] === "number") cfg[k] = x[k]; });

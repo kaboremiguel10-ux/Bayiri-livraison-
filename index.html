@@ -98,6 +98,7 @@ h3.step:first-child{margin-top:0}
 <button class="btn o" id="installer" type="button" hidden style="margin-top:10px">📲 Installer l’application</button>
 <div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 
+<div class="card" id="ferme" hidden style="border-left:5px solid #c0392b"><b>🔒 Service fermé</b><p id="fermeMsg"></p></div>
 <div id="commande">
 <div class="prog" id="prog"><span>1 · Coordonnées</span><span>2 · Livraison</span><span>3 · Paiement</span></div>
 <section id="e1">
@@ -547,6 +548,7 @@ function envoyerPayload(p) {
     return sha(p.codeLiv + ":" + p.id).then(function (h) {
       return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
     }).then(function () {
+      alerteAdmin("🆕 Nouvelle commande", "Une commande vient d’arriver.");
       db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
       if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
     });
@@ -586,6 +588,7 @@ $("copyUssd").addEventListener("click", function () {
 $("envoyer").addEventListener("click", function () {
   var depart = propre($("depart").value, 120), arrivee = propre($("arrivee").value, 120);
   if (!profil || !depart || !arrivee) { $("err").textContent = "Créez d’abord votre compte, puis indiquez les deux adresses."; $("err").hidden = false; return; }
+  if (!serviceOuvert()) { $("err").textContent = "Le service est fermé pour le moment."; $("err").hidden = false; return; }
   var cap = $("capture").files[0];
   if (modePay() !== "Espèces" && !cap) { $("err").textContent = "Ajoutez la capture d’écran de votre paiement (dans le cadre de paiement ci-dessus)."; $("err").hidden = false; return; }
   $("err").hidden = true;
@@ -766,7 +769,7 @@ function renderSuivi(snap) {
     if (c.statut === "en_cours") suivrePosition(c._id, d);
     if (c.statut === "nouvelle") {
       var an = el2("button", "btn r", "Annuler la commande"); an.type = "button";
-      an.addEventListener("click", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }).catch(dbg); });
+      an.addEventListener("click", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }).then(function () { alerteAdmin("✖ Commande annulée", "Un client a annulé sa commande."); }).catch(dbg); });
       d.appendChild(an);
     }
     if (c.probleme) d.appendChild(el2("p", "", "⚠ Problème signalé : " + c.probleme));
@@ -774,7 +777,7 @@ function renderSuivi(snap) {
       var pb = el2("button", "btn o", "⚠ Signaler un problème"); pb.type = "button";
       pb.addEventListener("click", function () {
         var t = propre(window.prompt("Décrivez le problème :") || "", 300);
-        if (t) c._ref.update({ probleme: t, problemeAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
+        if (t) c._ref.update({ probleme: t, problemeAt: firebase.firestore.FieldValue.serverTimestamp() }).then(function () { alerteAdmin("⚠ Problème signalé", "Un client signale un problème."); }).catch(dbg);
       });
       d.appendChild(pb);
     }
@@ -850,6 +853,12 @@ $("promoBtn").addEventListener("click", function () {
 
 installateur("installer", "iosTip");
 
+function majFerme() {
+  var f = !serviceOuvert();
+  $("ferme").hidden = !f;
+  $("fermeMsg").textContent = SERVICE.msg || ("Nous ne prenons pas de commandes pour le moment" + (SERVICE.auto ? " : réouverture à " + SERVICE.debut + " h." : "."));
+  $("envoyer").disabled = f;
+}
 var etape = 1;
 function recap() {
   var m = montant();
@@ -879,6 +888,8 @@ suivre();
 chargerTarifs();
 rendreAdr();
 renvoyer();
+chargerPublic(majFerme);
+setInterval(majFerme, 60000);
 </script>
 </body>
 </html>

@@ -94,3 +94,29 @@ function miniCarte(titre, url) {
   });
   box.insertBefore(b, box.firstChild); return box;
 }
+
+// ---- Alertes (ntfy), ouverture du service ----
+var NTFY = "", SERVICE = { ouvert: true, auto: false, debut: 7, fin: 22, msg: "" };
+function alerteAdmin(titre, texte) {
+  if (!NTFY) return;
+  try { fetch("https://ntfy.sh/" + encodeURIComponent(NTFY) + "?title=" + encodeURIComponent(titre) + "&priority=high&tags=bell", { method: "POST", body: texte || titre }).catch(function () {}); } catch (e) {}
+}
+function serviceOuvert() {
+  if (SERVICE.ouvert === false) return false;
+  if (SERVICE.auto) {
+    var h = new Date().getHours();
+    return SERVICE.debut <= SERVICE.fin ? (h >= SERVICE.debut && h < SERVICE.fin) : (h >= SERVICE.debut || h < SERVICE.fin);
+  }
+  return true;
+}
+function chargerPublic(apres) {
+  if (!db) return;
+  db.collection("config").doc("public").get().then(function (d) {
+    if (d.exists) {
+      var x = d.data();
+      NTFY = x.ntfyTopic || "";
+      SERVICE = { ouvert: x.ouvert !== false, auto: !!x.auto, debut: typeof x.debut === "number" ? x.debut : 7, fin: typeof x.fin === "number" ? x.fin : 22, msg: x.msgFerme || "" };
+    }
+    if (apres) apres();
+  }).catch(function () { if (apres) apres(); });
+}

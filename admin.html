@@ -47,6 +47,24 @@
 <button class="btn g" id="saveT" type="button">Enregistrer les tarifs</button>
 <p class="ok" id="saveMsg"></p>
 </div>
+<div class="card" style="margin-top:12px"><b>🔔 Alertes sur mon téléphone</b>
+<p>Installez l’application gratuite « ntfy » (iPhone ou Android), appuyez sur « + » et abonnez-vous au nom ci-dessous. Vous serez prévenue de chaque nouvelle commande, problème ou annulation, même application fermée.</p>
+<label for="n_topic">Nom secret de l’abonnement</label><input id="n_topic" readonly placeholder="Appuyez sur « Générer »">
+<p class="ok" id="nMsg"></p>
+<button class="btn g" id="genN" type="button">Générer un nom secret et l’enregistrer</button>
+<button class="btn o" id="testN" type="button">Envoyer une alerte test</button>
+<button class="btn r" id="delN" type="button">Désactiver les alertes</button>
+<p class="note">Les alertes ne contiennent aucune donnée personnelle. Ne partagez pas ce nom.</p>
+</div>
+<div class="card" style="margin-top:12px"><b>🕒 Ouverture du service</b>
+<label for="s_ouvert">État du service</label><select id="s_ouvert"><option value="1">🟢 Ouvert</option><option value="0">🔴 Fermé : les clients ne peuvent plus commander</option></select>
+<label class="chk"><input type="checkbox" id="s_auto"><span>Horaires automatiques</span></label>
+<label for="s_debut">Ouverture (heure, 0 à 23)</label><input id="s_debut" inputmode="numeric">
+<label for="s_fin">Fermeture (heure, 0 à 23)</label><input id="s_fin" inputmode="numeric">
+<label for="s_msg">Message affiché quand c’est fermé</label><input id="s_msg" maxlength="140" placeholder="Nous reprenons demain à 7 h. Merci !">
+<p class="err" id="sErr" hidden></p><p class="ok" id="sMsg"></p>
+<button class="btn g" id="saveS" type="button">Enregistrer</button>
+</div>
 <div class="card" style="margin-top:12px"><b>💬 Groupe WhatsApp des livreurs</b>
 <p>Collez le lien d’invitation du groupe. Les livreurs validés verront un bouton pour le rejoindre dans leur application.</p>
 <label for="g_url">Lien du groupe</label><input id="g_url" placeholder="https://chat.whatsapp.com/…" inputmode="url" autocapitalize="off">
@@ -73,7 +91,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], general = {}, retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var livreurs = [], pub = {}, general = {}, retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
 var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
 var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
@@ -421,6 +439,21 @@ if (!manque($("msg"))) {
     if (!ok || o.nuitHeure > 23 || o.partLivreur > 100) { $("saveMsg").textContent = "Vérifiez les nombres saisis."; return; }
     db.collection("config").doc("tarifs").set(o).then(function () { $("saveMsg").textContent = "✅ Tarifs enregistrés : visibles tout de suite sur le site."; }).catch(function () { $("saveMsg").textContent = "Enregistrement impossible."; });
   };
+  $("genN").onclick = function () {
+    var r = new Uint8Array(10); crypto.getRandomValues(r);
+    var t = "bayiri-" + Array.prototype.map.call(r, function (x) { return "abcdefghijklmnopqrstuvwxyz0123456789".charAt(x % 36); }).join("");
+    db.collection("config").doc("public").set({ ntfyTopic: t }, { merge: true }).then(function () { $("nMsg").textContent = "✅ Enregistré. Abonnez-vous à « " + t + " » dans l’application ntfy."; });
+  };
+  $("testN").onclick = function () { NTFY = pub.ntfyTopic || ""; if (!NTFY) { $("nMsg").textContent = "Générez d’abord un nom secret."; return; } alerteAdmin("🔔 Test Bayiri", "Si vous voyez ceci, les alertes fonctionnent."); $("nMsg").textContent = "Alerte test envoyée."; };
+  $("delN").onclick = function () { db.collection("config").doc("public").set({ ntfyTopic: "" }, { merge: true }).then(function () { NTFY = ""; $("nMsg").textContent = "Alertes désactivées."; }); };
+  $("saveS").onclick = function () {
+    var d = parseInt($("s_debut").value, 10), f = parseInt($("s_fin").value, 10), e = $("sErr");
+    var auto = $("s_auto").checked;
+    if (auto && (isNaN(d) || isNaN(f) || d < 0 || d > 23 || f < 0 || f > 23)) { e.textContent = "Indiquez des heures entre 0 et 23."; e.hidden = false; return; }
+    e.hidden = true;
+    db.collection("config").doc("public").set({ ouvert: $("s_ouvert").value === "1", auto: auto, debut: isNaN(d) ? 7 : d, fin: isNaN(f) ? 22 : f, msgFerme: propre($("s_msg").value, 140) }, { merge: true })
+      .then(function () { $("sMsg").textContent = "✅ Enregistré : visible tout de suite par les clients."; }).catch(function () { e.textContent = "Enregistrement impossible."; e.hidden = false; });
+  };
   $("saveG").onclick = function () {
     var u = propre($("g_url").value, 200), e = $("gErr");
     if (!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,}/.test(u)) { e.textContent = "Ce n’est pas un lien de groupe WhatsApp. Il commence par https://chat.whatsapp.com/"; e.hidden = false; $("gMsg").textContent = ""; return; }
@@ -453,6 +486,12 @@ if (!manque($("msg"))) {
       unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("partenaires").onSnapshot(function (s) { partenaires = s.docs.map(doc); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("codes").onSnapshot(function (s) { codes = s.docs.map(doc); rendreR(); }, erreurLecture));
+      unsubs.push(db.collection("config").doc("public").onSnapshot(function (s) {
+        pub = s.exists ? s.data() : {}; NTFY = pub.ntfyTopic || "";
+        function mets(id, v) { if (document.activeElement !== $(id)) $(id).value = v; }
+        mets("n_topic", pub.ntfyTopic || ""); $("s_ouvert").value = pub.ouvert === false ? "0" : "1"; $("s_auto").checked = !!pub.auto;
+        mets("s_debut", typeof pub.debut === "number" ? pub.debut : 7); mets("s_fin", typeof pub.fin === "number" ? pub.fin : 22); mets("s_msg", pub.msgFerme || "");
+      }, erreurLecture));
       unsubs.push(db.collection("config").doc("general").onSnapshot(function (s) { general = s.exists ? s.data() : {}; if (document.activeElement !== $("g_url")) $("g_url").value = general.groupeLivreurs || ""; rendreL(); }, erreurLecture));
       unsubs.push(db.collection("config").doc("tarifs").onSnapshot(function (s) { cfg = s.exists ? s.data() : null; remplirReglages(); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(500).onSnapshot(function (s) {
