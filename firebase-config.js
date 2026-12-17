@@ -15,6 +15,7 @@ try {
     firebase.initializeApp(FIREBASE_CONFIG);
     if (APPCHECK_SITE_KEY && firebase.appCheck) firebase.appCheck().activate(APPCHECK_SITE_KEY, true);
     db = firebase.firestore();
+    db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
     auth = firebase.auth();
   }
 } catch (e) { console.error(e); }
@@ -122,7 +123,7 @@ function chargerPublic(apres) {
 }
 
 // ---- Version affichée en bas de chaque page (pour vérifier que la mise à jour est en ligne) ----
-var VERSION = "2026.12.17-3";
+var VERSION = "2026.12.17-4";
 document.addEventListener("DOMContentLoaded", function () {
   var p = document.createElement("p"); p.className = "note"; p.style.cssText = "text-align:center;margin:18px 0 8px";
   p.textContent = "Version " + VERSION; document.body.appendChild(p);
@@ -132,3 +133,13 @@ function connexionClient() {
   return new Promise(function (ok) { var off = auth.onAuthStateChanged(function (u) { off(); ok(u); }); })
     .then(function (u) { return u ? { user: u } : auth.signInAnonymously(); });
 }
+
+// ---- Bandeau « hors connexion » ----
+(function () {
+  var b = document.createElement("div");
+  b.textContent = "📴 Hors connexion : vos actions seront envoyées au retour du réseau";
+  b.style.cssText = "position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:70;background:#c0392b;color:#fff;padding:8px 12px;border-radius:12px;font:600 .8rem system-ui,sans-serif;text-align:center;display:none";
+  function maj() { b.style.display = navigator.onLine ? "none" : "block"; }
+  document.addEventListener("DOMContentLoaded", function () { document.body.appendChild(b); maj(); });
+  window.addEventListener("online", maj); window.addEventListener("offline", maj);
+})();

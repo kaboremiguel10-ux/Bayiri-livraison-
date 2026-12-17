@@ -221,6 +221,7 @@ h3.step:first-child{margin-top:0}
 <p class="note" id="info"></p>
 <p class="err" id="err" hidden>Créez d’abord votre compte, puis indiquez les deux adresses.</p>
 <p class="err" id="cloudErr" hidden></p>
+<p class="note" id="offInfo" hidden>📴 Vous êtes hors connexion : votre commande est enregistrée sur ce téléphone et partira dès le retour du réseau. Gardez l’application installée.</p>
 <div class="bar"><div><small>Total à payer</small><span class="total" id="total"></span></div><button class="btn g" id="envoyer" type="button">Commander sur WhatsApp</button></div>
 <p class="note">Ne communiquez jamais de code secret ou de mot de passe.</p>
 </div>
@@ -297,6 +298,24 @@ h3.step:first-child{margin-top:0}
 <script src="firebase-config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
+// Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
+var CONFIG_ATTENDUE = "2026.12.17-4";
+(function () {
+  if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
+  if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};
+  if (typeof chargerPublic !== "function") window.chargerPublic = function (f) { if (f) f(); };
+  if (typeof serviceOuvert !== "function") window.serviceOuvert = function () { return true; };
+  if (typeof SERVICE === "undefined") window.SERVICE = { ouvert: true, auto: false, debut: 7, fin: 22, msg: "" };
+  if (typeof sha !== "function") window.sha = function (t) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }); };
+  if (typeof reduire !== "function") window.reduire = function (f, max, q) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { var i = new Image(); i.onload = function () { var k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement("canvas"); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", q)); }; i.onerror = ko; i.src = r.result; }; r.onerror = ko; r.readAsDataURL(f); }); };
+  if (typeof VERSION === "undefined" || VERSION !== CONFIG_ATTENDUE) {
+    document.addEventListener("DOMContentLoaded", function () {
+      var b = document.createElement("div"); b.textContent = "⚠ Mise à jour incomplète : fermez puis rouvrez l’application.";
+      b.style.cssText = "background:#e8872b;color:#1d1204;padding:8px;text-align:center;font:600 .85rem system-ui,sans-serif";
+      document.body.insertBefore(b, document.body.firstChild);
+    });
+  }
+})();
 // À MODIFIER : votre numéro WhatsApp avec l'indicatif, sans + ni espaces (Burkina Faso = 226)
 var NUMERO = "22666912355";
 // À MODIFIER : numéros marchands qui reçoivent les paiements mobiles (format local, sans indicatif)
@@ -345,7 +364,7 @@ $("cBtn").addEventListener("click", function () {
   e.hidden = true;
   profil = { nom: prenom + " " + nom, prenom: prenom, nomFamille: nom, tel: tel, quartier: q, mail: mail };
   ecrire(profil);
-  enregistrerClient();
+  try { enregistrerClient(); } catch (e) { dbg(e); }
   afficher();
   aller(2);
   ouvrirWhatsApp("Bonjour, je viens de créer mon compte.\nPrénom : " + prenom + "\nNom : " + nom + "\nTéléphone : " + tel + "\nQuartier : " + q + (mail ? "\nE-mail : " + mail : ""));
@@ -561,11 +580,12 @@ function envoyerPayload(p) {
     saveClient(uid);
     if (p.code) db.collection("promos_utilises").doc(p.cleCode).set({ code: p.code, tel: String(p.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
     return sha(p.codeLiv + ":" + p.id).then(function (h) {
-      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: firebase.firestore.FieldValue.serverTimestamp() });
-    }).then(function () {
-      alerteAdmin("🆕 Nouvelle commande", "Une commande vient d’arriver.");
+      var t = firebase.firestore.FieldValue.serverTimestamp();
+      // trois écritures indépendantes : elles partent toutes seules au retour du réseau
       db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
-      if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
+      if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: t }).catch(dbg);
+      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: t })
+        .then(function () { alerteAdmin("🆕 Nouvelle commande", "Une commande vient d’arriver."); });
     });
   });
 }
@@ -577,14 +597,15 @@ function tenter(p) {
     dbg(e);
     p.essais = (p.essais || 0) + 1;
     var f = lireFile().filter(function (x) { return x.id !== p.id; });
+    if (p.reprise && e && e.code === "permission-denied") { ecrireFile(lireFile().filter(function (x) { return x.id !== p.id; })); return; }
     var garder = !(e && e.code === "permission-denied" && p.essais >= 2) && p.essais < 8;
     if (garder) f.push(p);
     ecrireFile(f);
     montrerErreurCloud(e, garder);
   });
 }
-function renvoyer() { if (db && auth) lireFile().forEach(function (p) { tenter(p); }); }
-window.addEventListener("online", renvoyer);
+function renvoyer() { if (db && auth) lireFile().forEach(function (p) { p.reprise = true; tenter(p); }); }
+window.addEventListener("online", function () { $("offInfo").hidden = true; renvoyer(); });
 setInterval(renvoyer, 60000);
 function cloud(d, a, msg, codeLiv, capFile) {
   if (!db || !auth || !profil) { montrerErreurCloud({ code: "service indisponible" }); return; }
@@ -594,7 +615,12 @@ function cloud(d, a, msg, codeLiv, capFile) {
     pd: positions.depart, pa: positions.arrivee, pdAcc: prec.depart, paAcc: prec.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
   };
   $("cloudErr").hidden = true;
-  (capFile ? reduire(capFile, 900, 0.7) : Promise.resolve("")).then(function (img) { p.cap = img; return tenter(p); });
+  $("offInfo").hidden = navigator.onLine;
+  (capFile ? reduire(capFile, 900, 0.7) : Promise.resolve("")).then(function (img) {
+    p.cap = img;
+    ecrireFile(lireFile().filter(function (x) { return x.id !== p.id; }).concat([p]));
+    return tenter(p);
+  });
 }
 $("copyUssd").addEventListener("click", function () {
   var c = $("copyUssd").getAttribute("data-c"), b = $("copyUssd");
@@ -614,9 +640,7 @@ $("envoyer").addEventListener("click", function () {
             "\nMontant : " + (montant() ? fcfa(montant()) : "à convenir") + "\nPaiement : " + modePay() +
             (modePay() !== "Espèces" && propre($("ref").value, 30) ? "\nRéférence : " + propre($("ref").value, 30) : "") +
             "\nDétails : " + propre($("details").value, 400) + extrasMsg();
-  sauverCmd(depart, arrivee);
-  cloud(depart, arrivee, msg, codeLiv, cap);
-  resetPromo();
+  try { sauverCmd(depart, arrivee); cloud(depart, arrivee, msg, codeLiv, cap); resetPromo(); } catch (e) { dbg(e); montrerErreurCloud(e); }
   $("capture").value = "";
   ouvrirWhatsApp(msg + "\n\n🔑 Code de livraison : " + codeLiv + (cap ? "\n📸 Capture de paiement jointe dans l’application" : ""));
 });

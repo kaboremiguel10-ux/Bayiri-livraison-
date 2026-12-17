@@ -156,13 +156,15 @@ function envoyer() {
     var b = db.batch(), t = firebase.firestore.FieldValue.serverTimestamp();
     items.forEach(function (o, i) {
       var msg = "🏢 " + part.entreprise + " (" + part.tel + ")" + NL + type + NL + "Ramassage : " + dep + NL + "Livraison : " + o.adr + NL + "Destinataire : " + o.nom + " " + o.tel + (o.det ? NL + "Détails : " + o.det : "");
+      db.collection("codesLivraison").doc(refs[i].id).set({ clientUid: uid, code: codes[i] }).catch(function () {});
       b.set(refs[i], { clientUid: uid, entreprise: part.entreprise, nom: part.entreprise, tel: part.tel, destNom: o.nom, destTel: o.tel, type: type, depart: dep, arrivee: o.adr, posDepart: "", posArrivee: "", montant: o.prix, paiement: pay, ref: "", details: o.det + (o.exp ? " (Express)" : ""), message: msg, statut: "nouvelle", payeConfirme: false, promo: "", remise: 0, lot: lot, codeHash: hs[i], cree: t });
     });
-    return b.commit();
+    var r = b.commit();
+    if (navigator.onLine) return r;
+    r.catch(function () {}); return null;
   }).then(function () {
     alerteAdmin("🏢 Commandes d’entreprise", items.length + " livraison(s) à traiter.");
-    items.forEach(function (o, i) { db.collection("codesLivraison").doc(refs[i].id).set({ clientUid: uid, code: codes[i] }).catch(function () {}); });
-    $("pOk").textContent = "✅ " + items.length + " commande(s) envoyée(s). Suivez-les dans « Mes commandes »."; $("pOk").hidden = false;
+    $("pOk").textContent = navigator.onLine ? "✅ " + items.length + " commande(s) envoyée(s). Suivez-les dans « Mes commandes »." : "📴 " + items.length + " commande(s) enregistrée(s) sur ce téléphone : elles partiront dès le retour du réseau."; $("pOk").hidden = false;
     remettreAZero(); onglet("M"); $("pOk").hidden = false;
   }).catch(function (er) { e.textContent = "Envoi impossible (" + (er && (er.code || er.message) || "erreur") + "). Vos livraisons ont été envoyées sur WhatsApp : elles seront traitées."; e.hidden = false; })
     .then(function () { $("envoyer").disabled = false; });

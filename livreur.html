@@ -130,8 +130,13 @@ function mission(c, ref) {
       sha(propre(ci.value, 4) + ":" + ref.id).then(function (h) {
         if (h !== c.codeHash) { er.textContent = "Code incorrect. Demandez-le à Bayiri."; er.hidden = false; bb.disabled = false; return; }
         return compresser(f).then(function (img) {
-          return db.collection("preuves").doc(ref.id).set({ livreurId: auth.currentUser.uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
-        }).then(function () { return ref.update({ statut: "livree", codeOk: true, preuve: true }); });
+          var bt2 = db.batch();
+          bt2.set(db.collection("preuves").doc(ref.id), { livreurId: auth.currentUser.uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
+          bt2.update(ref, { statut: "livree", codeOk: true, preuve: true });
+          bt2.commit().catch(function () { er.className = "err"; er.textContent = "Envoi refusé. Contactez Bayiri."; er.hidden = false; bb.disabled = false; });
+          er.className = "ok"; er.hidden = false;
+          er.textContent = navigator.onLine ? "Envoi en cours…" : "✅ Enregistré sur votre téléphone : il sera envoyé dès le retour du réseau.";
+        });
       }).catch(function () { er.textContent = "Envoi impossible. Vérifiez votre connexion et réessayez."; er.hidden = false; bb.disabled = false; });
     });
     d.appendChild(bb);
