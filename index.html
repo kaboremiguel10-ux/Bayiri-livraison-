@@ -120,11 +120,25 @@ h3.step:first-child{margin-top:0}
 <br>
 <button class="btn g" id="cBtn" type="button">Créer mon compte</button>
 <p class="note">En créant un compte, vous acceptez les <a href="conditions.html">conditions et la politique de confidentialité</a>.</p>
+<details style="margin-top:12px"><summary>Déjà un compte sur un autre téléphone ? Retrouver mes commandes</summary>
+<label for="rTel">Numéro de téléphone</label><input id="rTel" type="tel" maxlength="20">
+<label for="rPin">Code secret</label><input id="rPin" type="password" maxlength="12" autocomplete="current-password">
+<button class="btn o" id="rBtn" type="button" style="margin-top:8px">Retrouver mes commandes</button>
+<p class="err" id="rMsg"></p>
+</details>
 <p class="note">Aucun mot de passe. Seul l’e-mail est facultatif.</p>
 </div>
 <div class="card" id="cardProfil" hidden>
 <p class="ok" id="bienvenue"></p>
 <p id="resume"></p>
+<div id="secu" hidden style="margin-top:12px">
+<b>🔐 Retrouver mes commandes sur un autre téléphone</b>
+<p class="note">Créez un code secret (6 caractères minimum). Avec votre numéro et ce code, vous retrouvez vos commandes même après un changement de téléphone ou une réinstallation. Ne le partagez pas.</p>
+<input id="cPin" type="password" maxlength="12" autocomplete="new-password" placeholder="Code secret (6 à 12 caractères)">
+<button class="btn o" id="pinBtn" type="button" style="margin-top:8px">Activer mon code secret</button>
+<p class="note" id="pinMsg"></p>
+</div>
+<p class="ok" id="secuOk" hidden>🔐 Compte sécurisé : retrouvez vos commandes avec votre numéro et votre code.</p>
 <button class="btn g" id="n1" type="button">Continuer →</button>
 <button class="btn o" id="cOut" type="button" style="margin-top:8px">Supprimer mon profil</button>
 </div>
@@ -312,6 +326,7 @@ function afficher() {
   $("cardProfil").hidden = !has;
   $("navCompte").textContent = has ? "Mon compte" : "Créer mon compte";
   rendre();
+  majSecu();
   if (has) {
     $("bienvenue").textContent = "Bienvenue, " + profil.nom + " !";
     $("resume").textContent = profil.tel + (profil.quartier ? " · " + profil.quartier : "") + (profil.mail ? " · " + profil.mail : "");
@@ -530,7 +545,7 @@ function saveClient(uid) {
 }
 function enregistrerClient() {
   if (!db || !auth) return;
-  auth.signInAnonymously().then(function (c) { if (c && c.user) saveClient(c.user.uid); }).catch(function (e) { dbg(e); });
+  connexionClient().then(function (c) { if (c && c.user) saveClient(c.user.uid); }).catch(function (e) { dbg(e); });
 }
 var FILE = "bayiri_file";
 function lireFile() { try { return JSON.parse(localStorage.getItem(FILE)) || []; } catch (e) { return []; } }
@@ -541,7 +556,7 @@ function montrerErreurCloud(e, file) {
   z.hidden = false;
 }
 function envoyerPayload(p) {
-  return auth.signInAnonymously().then(function (c) {
+  return connexionClient().then(function (c) {
     var uid = c.user.uid, cmd = db.collection("commandes").doc(p.id);
     saveClient(uid);
     if (p.code) db.collection("promos_utilises").doc(p.cleCode).set({ code: p.code, tel: String(p.tel), cree: firebase.firestore.FieldValue.serverTimestamp() }).catch(dbg);
@@ -808,7 +823,8 @@ function suivre() {
   if (!db || !auth) return;
   auth.onAuthStateChanged(function (u) {
     if (unsubSuivi) { unsubSuivi(); unsubSuivi = null; }
-    if (u && !u.isAnonymous) {
+    majSecu();
+    if (u && !u.isAnonymous && !estCompteClient(u)) {
       db.collection("livreurs").doc(u.uid).get().then(function (d) { if (d.exists) location.replace("livreur.html"); }).catch(function () {});
       return;
     }
@@ -837,7 +853,7 @@ $("promoBtn").addEventListener("click", function () {
   if (!profil) { m.textContent = "Créez d’abord votre compte (page 1)."; return; }
   if (!db || !auth) { m.textContent = "Service indisponible, réessayez plus tard."; return; }
   m.textContent = "Vérification…";
-  auth.signInAnonymously()
+  connexionClient()
     .then(function () { return lireCode(c); })
     .then(function (v) {
       if (v === 0) { m.textContent = "Code invalide."; return; }
@@ -852,6 +868,45 @@ $("promoBtn").addEventListener("click", function () {
 });
 
 installateur("installer", "iosTip");
+
+// ---- Code secret : retrouver ses commandes sur un autre téléphone ----
+function emailClient(tel) { return String(tel).replace(/[^0-9]/g, "").slice(-8) + "@clients.bayiri.invalid"; }
+function estCompteClient(u) { return !!u && /@clients\.bayiri\.invalid$/.test(u.email || ""); }
+function majSecu() {
+  var u = auth && auth.currentUser, ok = estCompteClient(u);
+  $("secu").hidden = !profil || ok; $("secuOk").hidden = !(profil && ok);
+}
+$("pinBtn").addEventListener("click", function () {
+  var pin = $("cPin").value, m = $("pinMsg");
+  if (!profil || !auth) return;
+  if (!/^[0-9A-Za-z]{6,12}$/.test(pin)) { m.textContent = "Code de 6 à 12 caractères (chiffres ou lettres)."; return; }
+  m.textContent = "Activation…";
+  connexionClient().then(function (c) {
+    var u = c.user;
+    if (estCompteClient(u)) return;
+    if (!u.isAnonymous) throw { code: "autre-compte" };
+    return u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(emailClient(profil.tel), pin));
+  }).then(function () {
+    $("cPin").value = ""; m.textContent = ""; majSecu();
+  }).catch(function (e) {
+    dbg(e);
+    m.textContent = e && e.code === "auth/email-already-in-use" ? "Ce numéro a déjà un code secret : utilisez « Retrouver mes commandes » sur la page d’inscription."
+      : e && e.code === "autre-compte" ? "Ce navigateur est connecté à un autre compte." : "Activation impossible. Réessayez.";
+  });
+});
+$("rBtn").addEventListener("click", function () {
+  var tel = propre($("rTel").value, 20), pin = $("rPin").value, m = $("rMsg");
+  if (tel.replace(/[^0-9]/g, "").length < 8 || !pin) { m.textContent = "Entrez votre numéro et votre code secret."; return; }
+  if (!auth) { m.textContent = "Service indisponible."; return; }
+  m.textContent = "Connexion…";
+  auth.signInWithEmailAndPassword(emailClient(tel), pin).then(function (c) {
+    return db.collection("clients").doc(c.user.uid).get().then(function (g) {
+      var x = g.exists ? g.data() : {};
+      profil = { nom: x.nom || "Client", prenom: x.prenom || "", nomFamille: x.nomFamille || "", tel: x.tel || tel, quartier: x.quartier || "", mail: x.mail || "" };
+      ecrire(profil); afficher(); aller(2); m.textContent = "";
+    });
+  }).catch(function (e) { dbg(e); m.textContent = "Numéro ou code incorrect."; });
+});
 
 function majFerme() {
   var f = !serviceOuvert();

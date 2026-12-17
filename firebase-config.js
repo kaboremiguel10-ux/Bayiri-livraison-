@@ -120,3 +120,15 @@ function chargerPublic(apres) {
     if (apres) apres();
   }).catch(function () { if (apres) apres(); });
 }
+
+// ---- Version affichée en bas de chaque page (pour vérifier que la mise à jour est en ligne) ----
+var VERSION = "2026.12.17-3";
+document.addEventListener("DOMContentLoaded", function () {
+  var p = document.createElement("p"); p.className = "note"; p.style.cssText = "text-align:center;margin:18px 0 8px";
+  p.textContent = "Version " + VERSION; document.body.appendChild(p);
+});
+// Utilise la session déjà ouverte (client sécurisé, etc.) avant d'en créer une anonyme.
+function connexionClient() {
+  return new Promise(function (ok) { var off = auth.onAuthStateChanged(function (u) { off(); ok(u); }); })
+    .then(function (u) { return u ? { user: u } : auth.signInAnonymously(); });
+}
