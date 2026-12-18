@@ -371,6 +371,9 @@ $("cBtn").addEventListener("click", function () {
 });
 
 $("cOut").addEventListener("click", function () {
+  if (!window.confirm("Supprimer votre profil ? Vous pourrez vous réinscrire à tout moment. Vos commandes déjà passées restent enregistrées.")) return;
+  var u = auth && auth.currentUser;
+  if (db && u) db.collection("clients").doc(u.uid).delete().catch(dbg);
   effacer(); profil = null;
   ["cPrenom", "cNom", "cTel", "cQuartier", "cMail"].forEach(function (i) { $(i).value = ""; });
   $("cOk").checked = false; afficher();

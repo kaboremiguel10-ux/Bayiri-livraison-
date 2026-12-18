@@ -22,6 +22,7 @@
 </div>
 <div id="panel" hidden>
 <button class="btn o" id="alerte" type="button" style="margin-bottom:10px">🔔 Activer les alertes de nouvelles commandes</button>
+<p class="note" id="sync"></p>
 <div class="tiles" id="tiles"></div>
 <div class="tabs"><button id="tC" class="on" type="button">Commandes</button><button id="tL" type="button">Livreurs</button><button id="tK" type="button">Clients</button><button id="tS" type="button">Stats</button><button id="tP" type="button">Partenaires</button><button id="tR" type="button">Réglages</button></div>
 <div id="vC"><input id="rechC" placeholder="🔍 Chercher (nom, téléphone, quartier…)"><input id="dateC" type="date" style="margin-top:8px"><div class="chips" id="chips"></div><div class="grid" id="cmds"></div></div>
@@ -96,7 +97,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
-var livreurs = [], pub = {}, general = {}, retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
+var livreurs = [], cacheEtat = {}, chargeLe = Date.now(), pub = {}, general = {}, retards = {}, codesCache = {}, partenaires = [], photosL = {}, cmds = [], clients = [], codes = [], cfg = null, unsubs = [], ouverts = {}, vue = "C", filtre = "toutes", periode = "7", NL = String.fromCharCode(10), audioCtx = null, premier = true, lastProb = {};
 var DEF = { d1: 1000, d2: 1500, d3: 2000, courses: 300, express: 500, nuit: 500, nuitHeure: 22, partLivreur: 70 };
 var CLES = ["d1", "d2", "d3", "courses", "express", "nuit", "nuitHeure", "partLivreur"];
 var FILTRES = [["toutes", "Toutes"], ["nouvelle", "🆕 Nouvelles"], ["en_cours", "🛵 En cours"], ["livree", "✅ Livrées"], ["pb", "⚠ Problèmes"], ["annulee", "Annulées"]];
@@ -130,6 +131,29 @@ function chips(zone, liste, courant, f) {
   zone.textContent = "";
   liste.forEach(function (x) { var b = el("button", x[0] === courant ? "on" : "", x[1]); b.type = "button"; b.addEventListener("click", function () { f(x[0]); }); zone.appendChild(b); });
 }
+function suiviSync(nom, s) { cacheEtat[nom] = s.metadata.fromCache; majSync(); }
+function majSync() {
+  var z = $("sync"); if (!z) return;
+  var enCache = Object.keys(cacheEtat).some(function (k) { return cacheEtat[k]; });
+  if (!navigator.onLine) { z.textContent = "📴 Hors connexion : les données affichées peuvent être anciennes."; z.className = "err"; }
+  else if (enCache && Date.now() - chargeLe > 15000) { z.textContent = "🟠 Le serveur ne répond pas : les données affichées peuvent être anciennes. Actualisez la page ou changez de réseau."; z.className = "err"; }
+  else if (enCache) { z.textContent = "⏳ Synchronisation avec le serveur…"; z.className = "note"; }
+  else { z.textContent = "🟢 Synchronisé avec le serveur"; z.className = "note"; }
+}
+function supprimerCommandes(liste) {
+  var morceaux = [];
+  for (var i = 0; i < liste.length; i += 80) morceaux.push(liste.slice(i, i + 80));
+  return morceaux.reduce(function (p, m) {
+    return p.then(function () {
+      var b = db.batch();
+      m.forEach(function (c) {
+        b.delete(c._ref);
+        ["codesLivraison", "captures", "preuves", "positions"].forEach(function (nom) { b.delete(db.collection(nom).doc(c.id)); });
+      });
+      return b.commit();
+    });
+  }, Promise.resolve());
+}
 function rendreTout() {
   var auj = new Date(new Date().setHours(0, 0, 0, 0));
   var nv = cmds.filter(function (c) { return c.statut === "nouvelle"; }).length;
@@ -158,6 +182,9 @@ function rendreC() {
     return !q || (c.nom + " " + c.tel + " " + c.depart + " " + c.arrivee + " " + (c.destNom || "") + " " + (c.entreprise || "")).toLowerCase().indexOf(q) >= 0;
   });
   if (!liste.length) z.appendChild(el("p", "", "Aucune commande dans cette catégorie."));
+  if (filtre === "annulee" && liste.length) z.appendChild(btn("🗑 Supprimer les " + liste.length + " commande(s) annulée(s)", "r", function () {
+    if (window.confirm("Supprimer définitivement ces " + liste.length + " commande(s) annulée(s) ?")) supprimerCommandes(liste);
+  }));
   var valides = livreurs.filter(function (l) { return l.statut === "valide"; }).sort(function (x, y) { return (y.disponible ? 1 : 0) - (x.disponible ? 1 : 0); });
   liste.forEach(function (c) {
     var d = el("div", "card st-" + c.statut);
@@ -239,6 +266,7 @@ function rendreC() {
     }));
     if (c.statut !== "livree" && c.statut !== "annulee") a.appendChild(btn("✖ Annuler", "r", function () { if (window.confirm("Annuler cette commande ?")) c._ref.update({ statut: "annulee" }); }));
     if (c.statut === "en_cours") a.appendChild(btn("✔ Marquer livrée", "o", function () { if (window.confirm("Marquer comme livrée sans code ?")) c._ref.update({ statut: "livree" }); }));
+    if (c.statut === "annulee") a.appendChild(btn("🗑 Supprimer", "r", function () { if (window.confirm("Supprimer définitivement cette commande annulée ?")) supprimerCommandes([c]); }));
     d.appendChild(a); z.appendChild(d);
   });
 }
@@ -276,7 +304,9 @@ function rendreK() {
     d.appendChild(el("b", "", c.nom)); d.appendChild(el("span", "note", " inscrit " + quand(c.cree)));
     if (c.quartier) d.appendChild(el("p", "", "📍 " + c.quartier));
     if (c.mail) d.appendChild(el("p", "", "✉ " + c.mail));
-    contact(d, c.tel); z.appendChild(d);
+    contact(d, c.tel);
+    d.appendChild(btn("🗑 Supprimer cette fiche", "r", function () { if (window.confirm("Supprimer la fiche de " + c.nom + " ? Ses commandes restent enregistrées et il peut se réinscrire.")) c._ref.delete(); }));
+    z.appendChild(d);
   });
 }
 function fc(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
@@ -425,6 +455,7 @@ function doc(x) { var o = x.data(); o.id = x.id; o._ref = x.ref; return o; }
 if (!manque($("msg"))) {
   [["tC", "C"], ["tL", "L"], ["tK", "K"], ["tS", "S"], ["tP", "P"], ["tR", "R"]].forEach(function (x) { $(x[0]).onclick = function () { onglet(x[1]); }; });
   $("rech").addEventListener("input", rendreK);
+  setInterval(majSync, 5000);
   $("rechC").addEventListener("input", rendreC); $("dateC").addEventListener("change", rendreC);
   setInterval(function () {
     var ch = false;
@@ -497,7 +528,7 @@ if (!manque($("msg"))) {
       $("login").hidden = true; $("panel").hidden = false;
       unsubs.push(db.collection("photos").onSnapshot(function (s) { photosL = {}; s.docs.forEach(function (x) { photosL[x.id] = x.data().img; }); rendreL(); }, erreurLecture));
       unsubs.push(db.collection("livreurs").onSnapshot(function (s) { livreurs = s.docs.map(doc); rendreTout(); }, erreurLecture));
-      unsubs.push(db.collection("clients").onSnapshot(function (s) { clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
+      unsubs.push(db.collection("clients").onSnapshot({ includeMetadataChanges: true }, function (s) { suiviSync("clients", s); clients = s.docs.map(doc).sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("partenaires").onSnapshot(function (s) { partenaires = s.docs.map(doc); rendreTout(); }, erreurLecture));
       unsubs.push(db.collection("codes").onSnapshot(function (s) { codes = s.docs.map(doc); rendreR(); }, erreurLecture));
       unsubs.push(db.collection("config").doc("public").onSnapshot(function (s) {
@@ -508,13 +539,14 @@ if (!manque($("msg"))) {
       }, erreurLecture));
       unsubs.push(db.collection("config").doc("general").onSnapshot(function (s) { general = s.exists ? s.data() : {}; if (document.activeElement !== $("g_url")) $("g_url").value = general.groupeLivreurs || ""; rendreL(); }, erreurLecture));
       unsubs.push(db.collection("config").doc("tarifs").onSnapshot(function (s) { cfg = s.exists ? s.data() : null; remplirReglages(); rendreTout(); }, erreurLecture));
-      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(500).onSnapshot(function (s) {
+      unsubs.push(db.collection("commandes").orderBy("cree", "desc").limit(500).onSnapshot({ includeMetadataChanges: true }, function (s) {
+        suiviSync("commandes", s);
         s.docChanges().forEach(function (ch) {
           var x = ch.doc.data();
           if (!premier && ch.type === "added" && x.statut === "nouvelle") alerte("🆕 Nouvelle commande", x.type + " · " + x.depart + " → " + x.arrivee);
           if (x.probleme && lastProb[ch.doc.id] !== x.probleme) { if (!premier) alerte("⚠ Problème signalé", x.probleme); lastProb[ch.doc.id] = x.probleme; }
         });
-        premier = false; cmds = s.docs.map(doc); rendreTout();
+        if (!s.metadata.fromCache) premier = false; cmds = s.docs.map(doc); rendreTout();
       }, erreurLecture));
     }).catch(function () { $("msg").textContent = "Impossible de vérifier l’accès. Vérifiez les règles Firestore."; $("msg").hidden = false; });
   });
