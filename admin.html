@@ -47,6 +47,11 @@
 <button class="btn g" id="saveT" type="button">Enregistrer les tarifs</button>
 <p class="ok" id="saveMsg"></p>
 </div>
+<div class="card" style="margin-top:12px"><b>🩺 Vérifier la base de données</b>
+<p>Compte ce qui est réellement enregistré sur le serveur. Utile si des inscriptions ou des commandes semblent manquer.</p>
+<button class="btn o" id="diagBtn" type="button">Lancer la vérification</button>
+<p id="diagRes" class="note"></p>
+</div>
 <div class="card" style="margin-top:12px"><b>🔔 Alertes sur mon téléphone</b>
 <p>Installez l’application gratuite « ntfy » (iPhone ou Android), appuyez sur « + » et abonnez-vous au nom ci-dessous. Vous serez prévenue de chaque nouvelle commande, problème ou annulation, même application fermée.</p>
 <label for="n_topic">Nom secret de l’abonnement</label><input id="n_topic" readonly placeholder="Appuyez sur « Générer »">
@@ -438,6 +443,15 @@ if (!manque($("msg"))) {
     CLES.forEach(function (k) { var v = parseInt($("t_" + k).value, 10); if (isNaN(v) || v < 0) ok = false; o[k] = v; });
     if (!ok || o.nuitHeure > 23 || o.partLivreur > 100) { $("saveMsg").textContent = "Vérifiez les nombres saisis."; return; }
     db.collection("config").doc("tarifs").set(o).then(function () { $("saveMsg").textContent = "✅ Tarifs enregistrés : visibles tout de suite sur le site."; }).catch(function () { $("saveMsg").textContent = "Enregistrement impossible."; });
+  };
+  $("diagBtn").onclick = function () {
+    var r = $("diagRes"); r.textContent = "Vérification…";
+    var noms = ["clients", "commandes", "livreurs", "partenaires"], sortie = [];
+    noms.reduce(function (p, n) {
+      return p.then(function () {
+        return db.collection(n).get({ source: "server" }).then(function (s) { sortie.push(n + " : " + s.size); }, function (e) { sortie.push(n + " : ERREUR " + (e.code || e.message)); });
+      });
+    }, Promise.resolve()).then(function () { r.textContent = sortie.join(" · "); });
   };
   $("genN").onclick = function () {
     var r = new Uint8Array(10); crypto.getRandomValues(r);

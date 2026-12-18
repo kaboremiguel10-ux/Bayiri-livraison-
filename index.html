@@ -299,7 +299,7 @@ h3.step:first-child{margin-top:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
-var CONFIG_ATTENDUE = "2026.12.17-4";
+var CONFIG_ATTENDUE = "2026.12.17-5";
 (function () {
   if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
   if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};

@@ -15,6 +15,8 @@ try {
     firebase.initializeApp(FIREBASE_CONFIG);
     if (APPCHECK_SITE_KEY && firebase.appCheck) firebase.appCheck().activate(APPCHECK_SITE_KEY, true);
     db = firebase.firestore();
+    // Certains réseaux mobiles bloquent le flux temps réel : on bascule automatiquement sur une connexion plus simple.
+    db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
     db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
     auth = firebase.auth();
   }
@@ -123,7 +125,7 @@ function chargerPublic(apres) {
 }
 
 // ---- Version affichée en bas de chaque page (pour vérifier que la mise à jour est en ligne) ----
-var VERSION = "2026.12.17-4";
+var VERSION = "2026.12.17-5";
 document.addEventListener("DOMContentLoaded", function () {
   var p = document.createElement("p"); p.className = "note"; p.style.cssText = "text-align:center;margin:18px 0 8px";
   p.textContent = "Version " + VERSION; document.body.appendChild(p);

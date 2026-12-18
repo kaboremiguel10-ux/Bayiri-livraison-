@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diagnostic – Bayiri livreur</title><meta name="robots" content="noindex"><link rel="stylesheet" href="style.css"></head>
+<body><div class="wrap">
+<nav><span>🩺 Diagnostic</span><a href="index.html">Retour au site</a></nav>
+<div class="card"><p>À lancer sur le téléphone où l’inscription ou la commande ne s’affiche pas. Le test crée une fiche « TEST DIAGNOSTIC » dans ta liste de clients : si elle apparaît dans ton administration, tout fonctionne.</p>
+<button class="btn g" id="go" type="button">Lancer le test</button></div>
+<div class="grid" id="res" style="margin-top:12px"></div>
+<button class="btn o" id="copie" type="button" hidden style="margin-top:12px">📋 Envoyer le résultat par WhatsApp</button>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+var rapport = [];
+function ligne(ok, txt) {
+  var d = el("div", "card", (ok === true ? "✅ " : ok === false ? "❌ " : "ℹ️ ") + txt);
+  $("res").appendChild(d); rapport.push((ok === true ? "OK " : ok === false ? "ECHEC " : "INFO ") + txt);
+}
+$("go").onclick = function () {
+  $("res").textContent = ""; rapport = []; $("go").disabled = true;
+  ligne(null, "Version des fichiers : " + (typeof VERSION !== "undefined" ? VERSION : "INCONNUE (firebase-config.js est ancien)"));
+  ligne(navigator.onLine, "Connexion Internet : " + (navigator.onLine ? "oui" : "NON"));
+  var profil = null; try { profil = localStorage.getItem("faso_profil"); } catch (e) {}
+  ligne(null, "Profil enregistré sur ce téléphone : " + (profil ? "oui" : "non"));
+  ligne(!!window.firebase, "Bibliothèque Firebase chargée");
+  ligne(!!(db && auth), "Configuration Firebase active");
+  if (!db || !auth) { fin(); return; }
+  var uid, ref;
+  var delai = function (ms, msg) { return new Promise(function (_, ko) { setTimeout(function () { ko({ code: msg }); }, ms); }); };
+  Promise.race([connexionClient(), delai(10000, "délai dépassé : connexion anonyme impossible")]).then(function (c) {
+    uid = c.user.uid; ligne(true, "Connexion anonyme : OK");
+    ref = db.collection("clients").doc(uid);
+    return Promise.race([ref.set({ nom: "TEST DIAGNOSTIC", prenom: "", nomFamille: "", tel: "00000000", quartier: "test", mail: "", diag: true, cree: firebase.firestore.FieldValue.serverTimestamp() }), delai(12000, "délai dépassé (12 s) : ce téléphone n’arrive pas à joindre la base")]);
+  }).then(function () {
+    ligne(true, "Écriture dans la base : OK");
+    return ref.get({ source: "server" });
+  }).then(function (d) {
+    ligne(d.exists, "Lecture depuis le serveur : " + (d.exists ? "OK" : "fiche introuvable"));
+    ligne(null, "Ouvrez maintenant l’onglet Clients de l’administration : « TEST DIAGNOSTIC » doit apparaître.");
+  }).catch(function (e) { ligne(false, "Échec : " + (e && (e.code || e.message))); }).then(fin);
+};
+function fin() {
+  $("go").disabled = false; $("copie").hidden = false;
+  $("copie").onclick = function () { window.open("https://wa.me/22666912355?text=" + encodeURIComponent("Diagnostic Bayiri :\n" + rapport.join("\n")), "_blank", "noopener,noreferrer"); };
+}
+</script></body></html>
