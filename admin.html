@@ -202,6 +202,8 @@ function rendreC() {
     d.appendChild(el("p", "", "📍 Ramassage : " + c.depart)); d.appendChild(el("p", "", "🏁 Livraison : " + c.arrivee));
     d.appendChild(miniCarte("Ramassage" + (c.precDepart ? " (±" + c.precDepart + " m)" : ""), c.posDepart));
     d.appendChild(miniCarte("Livraison" + (c.precArrivee ? " (±" + c.precArrivee + " m)" : ""), c.posArrivee));
+    if (lienCarte(c.lienDepart)) d.appendChild(lien("🔗 Position reçue (ramassage)", c.lienDepart, "btn o sm"));
+    if (lienCarte(c.lienArrivee)) d.appendChild(lien("🔗 Position reçue (livraison)", c.lienArrivee, "btn o sm"));
     if (c.details) d.appendChild(el("p", "", "📝 " + c.details));
     d.appendChild(el("p", "", "💰 " + c.paiement + (c.ref ? " · réf. " + c.ref : "") + (c.payeConfirme ? " · ✅ Paiement reçu" : " · ⏳ À confirmer")));
     if (c.promo) {

@@ -98,6 +98,8 @@ h3.step:first-child{margin-top:0}
 <button class="btn o" id="installer" type="button" hidden style="margin-top:10px">📲 Installer l’application</button>
 <div class="card" id="iosTip" hidden><b>📲 Installer sur iPhone</b><p>Ouvrez ce lien dans Safari, appuyez sur Partager, puis « Sur l’écran d’accueil ».</p><button class="btn o" type="button">Compris</button></div>
 
+<div class="card" id="partage" hidden><b>📍 Position reçue</b><p id="partageTxt"></p>
+<div class="acts"><button class="btn g" id="pDep" type="button">Pour le ramassage</button><button class="btn g" id="pArr" type="button">Pour la livraison</button></div></div>
 <div class="card" id="ferme" hidden style="border-left:5px solid #c0392b"><b>🔒 Service fermé</b><p id="fermeMsg"></p></div>
 <div id="commande">
 <div class="prog" id="prog"><span>1 · Coordonnées</span><span>2 · Livraison</span><span>3 · Paiement</span></div>
@@ -161,12 +163,14 @@ h3.step:first-child{margin-top:0}
 <input id="depart" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="depart">📍 Utiliser ma position</button>
 <button class="loc" type="button" data-carte="depart">🗺️ Placer sur la carte</button>
+<button class="loc" type="button" data-coller="depart">📋 Coller une position reçue (WhatsApp…)</button>
 <p class="err" id="locErr_depart" hidden></p>
 <div class="chips" id="adr_depart"></div>
 <label for="arrivee">Adresse de livraison</label>
 <input id="arrivee" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="arrivee">📍 Utiliser ma position</button>
 <button class="loc" type="button" data-carte="arrivee">🗺️ Placer sur la carte</button>
+<button class="loc" type="button" data-coller="arrivee">📋 Coller une position reçue (WhatsApp…)</button>
 <p class="err" id="locErr_arrivee" hidden></p>
 <div class="chips" id="adr_arrivee"></div>
 <label for="details">Détails (facultatif)</label>
@@ -299,7 +303,7 @@ h3.step:first-child{margin-top:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
-var CONFIG_ATTENDUE = "2026.12.17-5";
+var CONFIG_ATTENDUE = "2026.12.17-6";
 (function () {
   if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
   if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};
@@ -479,7 +483,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".loc[data-cible]"), func
       if (!meilleur) { echec({ code: 3 }); return; }
       var p = meilleur;
       positions[cible] = "https://www.google.com/maps?q=" + p.coords.latitude.toFixed(6) + "," + p.coords.longitude.toFixed(6);
-      coords[cible] = { lat: p.coords.latitude, lng: p.coords.longitude }; prec[cible] = Math.round(p.coords.accuracy);
+      coords[cible] = { lat: p.coords.latitude, lng: p.coords.longitude }; prec[cible] = Math.round(p.coords.accuracy); liens[cible] = "";
       $(cible).value = "Ma position actuelle (GPS)"; b.disabled = false;
       b.textContent = "✅ Position enregistrée (±" + prec[cible] + " m)";
       if (prec[cible] > 80) { e.textContent = "Précision moyenne (±" + prec[cible] + " m). Sortez à l’extérieur et réessayez, ou ajustez avec « 🗺️ Placer sur la carte »."; e.hidden = false; }
@@ -587,7 +591,7 @@ function envoyerPayload(p) {
       // trois écritures indépendantes : elles partent toutes seules au retour du réseau
       db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
       if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: t }).catch(dbg);
-      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: t })
+      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, lienDepart: p.ld || "", lienArrivee: p.la || "", montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: t })
         .then(function () { alerteAdmin("🆕 Nouvelle commande", "Une commande vient d’arriver."); });
     });
   });
@@ -615,7 +619,7 @@ function cloud(d, a, msg, codeLiv, capFile) {
   var code = reduc() ? promoOk : "", p = {
     id: db.collection("commandes").doc().id, code: code, cleCode: code ? cleCode(code) : "", remise: code ? promoVal : 0, total: montant(),
     nom: profil.nom, tel: profil.tel, type: $("type").value, pay: modePay(), ref: propre($("ref").value, 30), det: propre($("details").value, 400),
-    pd: positions.depart, pa: positions.arrivee, pdAcc: prec.depart, paAcc: prec.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
+    pd: positions.depart, pa: positions.arrivee, pdAcc: prec.depart, paAcc: prec.arrivee, ld: liens.depart, la: liens.arrivee, d: d, a: a, msg: msg, codeLiv: codeLiv, essais: 0, cap: ""
   };
   $("cloudErr").hidden = true;
   $("offInfo").hidden = navigator.onLine;
@@ -638,8 +642,8 @@ $("envoyer").addEventListener("click", function () {
   $("err").hidden = true;
   var codeLiv = (function () { var r = new Uint32Array(1); crypto.getRandomValues(r); return String(1000 + r[0] % 9000); })();
   var msg = "Bonjour, je souhaite une livraison.\nNom : " + profil.nom + "\nTéléphone : " + profil.tel +
-            "\nType : " + $("type").value + "\nRamassage : " + depart + (positions.depart ? "\nPosition ramassage : " + positions.depart : "") +
-            "\nLivraison : " + arrivee + (positions.arrivee ? "\nPosition livraison : " + positions.arrivee : "") +
+            "\nType : " + $("type").value + "\nRamassage : " + depart + (positions.depart ? "\nPosition ramassage : " + positions.depart : "") + (liens.depart ? "\nLien position ramassage : " + liens.depart : "") +
+            "\nLivraison : " + arrivee + (positions.arrivee ? "\nPosition livraison : " + positions.arrivee : "") + (liens.arrivee ? "\nLien position livraison : " + liens.arrivee : "") +
             "\nMontant : " + (montant() ? fcfa(montant()) : "à convenir") + "\nPaiement : " + modePay() +
             (modePay() !== "Espèces" && propre($("ref").value, 30) ? "\nRéférence : " + propre($("ref").value, 30) : "") +
             "\nDétails : " + propre($("details").value, 400) + extrasMsg();
@@ -664,7 +668,7 @@ CHOIX.forEach(function (box) {
   });
 });
 // ---- Distance automatique ----
-var coords = { depart: null, arrivee: null }, prec = { depart: 0, arrivee: 0 };
+var coords = { depart: null, arrivee: null }, prec = { depart: 0, arrivee: 0 }, liens = { depart: "", arrivee: "" };
 function km(a, b) {
   var R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
   var h = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
@@ -688,16 +692,62 @@ function autoDist() {
 }
 function geocoder(id) {
   var t = propre($(id).value, 120);
-  if (!t || positions[id]) return;
+  if (!t || positions[id] || liens[id]) return;
   fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=bf&viewbox=-1.75,12.55,-1.30,12.20&bounded=1&q=" + encodeURIComponent(t + ", Ouagadougou"))
     .then(function (r) { return r.json(); })
     .then(function (j) { if (j && j[0] && propre($(id).value, 120) === t) { coords[id] = { lat: +j[0].lat, lng: +j[0].lon }; autoDist(); } })
     .catch(function () {});
 }
+// ---- Position reçue (WhatsApp, Google Maps, coordonnées) ----
+function lireLoc(t) {
+  t = String(t || "");
+  var m = /#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/.exec(t) || /(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})/.exec(t);
+  if (m) { var la = +m[1], lo = +m[2]; if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) return { lat: la, lng: lo }; }
+  var u = /https:\/\/[^\s]+/.exec(t);
+  if (u && lienCarte(u[0])) return { lien: u[0] };
+  return null;
+}
+function appliquerLoc(id, texte) {
+  var r = lireLoc(texte), e = $("locErr_" + id);
+  if (!r) return false;
+  e.hidden = true;
+  if (r.lat !== undefined) {
+    positions[id] = "https://www.google.com/maps?q=" + r.lat.toFixed(6) + "," + r.lng.toFixed(6);
+    coords[id] = { lat: r.lat, lng: r.lng }; prec[id] = 0; liens[id] = "";
+    $(id).value = "Position reçue (carte)";
+    autoDist();
+  } else {
+    positions[id] = ""; coords[id] = null; liens[id] = r.lien;
+    $(id).value = "Lien de position reçu";
+    e.textContent = "Lien enregistré : le livreur pourra l’ouvrir. Choisissez la distance à la main (le prix ne peut pas se calculer seul avec ce type de lien).";
+    e.hidden = false;
+  }
+  return true;
+}
 ["depart", "arrivee"].forEach(function (id) {
-  $(id).addEventListener("input", function () { coords[id] = null; });
-  $(id).addEventListener("change", function () { geocoder(id); });
+  $(id).addEventListener("input", function () { coords[id] = null; liens[id] = ""; });
+  $(id).addEventListener("paste", function () { setTimeout(function () { appliquerLoc(id, $(id).value); }, 0); });
+  $(id).addEventListener("change", function () { if (!appliquerLoc(id, $(id).value)) geocoder(id); });
 });
+Array.prototype.forEach.call(document.querySelectorAll("[data-coller]"), function (b) {
+  b.addEventListener("click", function () {
+    var id = b.getAttribute("data-coller");
+    function essayer(t) {
+      if (!appliquerLoc(id, t)) { var e = $("locErr_" + id); e.textContent = "Aucune position reconnue. Collez le lien Google Maps ou les coordonnées reçus."; e.hidden = false; }
+    }
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(essayer).catch(function () { essayer(window.prompt("Collez ici la position reçue (lien ou coordonnées) :") || ""); });
+    else essayer(window.prompt("Collez ici la position reçue (lien ou coordonnées) :") || "");
+  });
+});
+// Position partagée depuis WhatsApp vers l'application installée (Android)
+(function () {
+  var q = new URLSearchParams(location.search), t = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join(" ");
+  if (!t || !lireLoc(t)) return;
+  $("partage").hidden = false;
+  $("partageTxt").textContent = profil ? "Utiliser cette position pour :" : "Créez d’abord votre compte, puis partagez de nouveau la position.";
+  function utiliser(id) { if (!profil) return; appliquerLoc(id, t); $("partage").hidden = true; history.replaceState(null, "", location.pathname); aller(2); }
+  $("pDep").onclick = function () { utiliser("depart"); }; $("pArr").onclick = function () { utiliser("arrivee"); };
+})();
 
 // ---- Choisir un point sur la carte ----
 var carteObj = null, marqueur = null, carteCible = "", pointTmp = null;
@@ -729,7 +779,7 @@ $("carteOk").addEventListener("click", function () {
   if (!pointTmp) { $("carteInfo").textContent = "Touchez d’abord la carte pour placer le repère."; return; }
   var id = carteCible;
   positions[id] = "https://www.google.com/maps?q=" + pointTmp.lat.toFixed(6) + "," + pointTmp.lng.toFixed(6);
-  coords[id] = { lat: pointTmp.lat, lng: pointTmp.lng }; prec[id] = 0;
+  coords[id] = { lat: pointTmp.lat, lng: pointTmp.lng }; prec[id] = 0; liens[id] = "";
   if (!propre($(id).value, 120) || $(id).value === "Ma position actuelle (GPS)") $(id).value = "Point choisi sur la carte";
   $("carteModal").hidden = true; autoDist();
 });
@@ -742,7 +792,7 @@ function rendreAdr() {
     var z = $("adr_" + id); z.textContent = "";
     lireAdr().forEach(function (x) {
       var b = el2("button", "", "📍 " + x.nom); b.type = "button";
-      b.addEventListener("click", function () { $(id).value = x.adr; positions[id] = ""; coords[id] = null; geocoder(id); });
+      b.addEventListener("click", function () { $(id).value = x.adr; positions[id] = ""; coords[id] = null; liens[id] = ""; geocoder(id); });
       z.appendChild(b);
     });
     var s = el2("button", "", "💾 Enregistrer"); s.type = "button";

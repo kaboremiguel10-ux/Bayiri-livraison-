@@ -125,7 +125,7 @@ function chargerPublic(apres) {
 }
 
 // ---- Version affichée en bas de chaque page (pour vérifier que la mise à jour est en ligne) ----
-var VERSION = "2026.12.17-5";
+var VERSION = "2026.12.17-6";
 document.addEventListener("DOMContentLoaded", function () {
   var p = document.createElement("p"); p.className = "note"; p.style.cssText = "text-align:center;margin:18px 0 8px";
   p.textContent = "Version " + VERSION; document.body.appendChild(p);
@@ -145,3 +145,8 @@ function connexionClient() {
   document.addEventListener("DOMContentLoaded", function () { document.body.appendChild(b); maj(); });
   window.addEventListener("online", maj); window.addEventListener("offline", maj);
 })();
+
+// Liens de position acceptés (cartes connues uniquement)
+function lienCarte(u) {
+  return /^https:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co|(www\.)?google\.[a-z.]+|maps\.google\.[a-z.]+|www\.openstreetmap\.org|maps\.apple\.com|(www\.)?waze\.com)\//.test(u || "") ? u : "";
+}

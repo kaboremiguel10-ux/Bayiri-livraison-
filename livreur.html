@@ -71,8 +71,9 @@ function compresser(f, max, q) {
   });
 }
 function bt(txt, cls, f) { var b = el("button", "btn " + cls, txt); b.type = "button"; b.addEventListener("click", f); return b; }
-function itin(texte, url) {
+function itin(texte, url, lienRecu) {
   var m = /q=(-?[0-9.]+),(-?[0-9.]+)$/.exec(carteUrl(url) || "");
+  if (!m && lienCarte(lienRecu)) return lienRecu;
   var href = m ? "https://www.google.com/maps/dir/?api=1&destination=" + m[1] + "," + m[2] : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(texte + ", Ouagadougou");
   return href;
 }
@@ -106,8 +107,8 @@ function mission(c, ref) {
   d.appendChild(badge(c.statut));
   if (c.destTel) { d.appendChild(lien("📞 Appeler le destinataire", telHref(c.destTel))); d.appendChild(lien("📞 Appeler l’entreprise", telHref(c.tel))); }
   else d.appendChild(lien("📞 Appeler le client", telHref(c.tel)));
-  d.appendChild(lien("🧭 Itinéraire vers le ramassage", itin(c.depart, c.posDepart)));
-  d.appendChild(lien("🧭 Itinéraire vers la livraison", itin(c.arrivee, c.posArrivee)));
+  d.appendChild(lien("🧭 Itinéraire vers le ramassage", itin(c.depart, c.posDepart, c.lienDepart)));
+  d.appendChild(lien("🧭 Itinéraire vers la livraison", itin(c.arrivee, c.posArrivee, c.lienArrivee)));
   d.appendChild(miniCarte("Ramassage", c.posDepart)); d.appendChild(miniCarte("Livraison", c.posArrivee));
   if (c.statut !== "en_cours" && partages[ref.id]) { navigator.geolocation.clearWatch(partages[ref.id]); delete partages[ref.id]; }
   if (c.statut === "en_cours") {
