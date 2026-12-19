@@ -303,7 +303,7 @@ h3.step:first-child{margin-top:0}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
-var CONFIG_ATTENDUE = "2026.12.17-6";
+var CONFIG_ATTENDUE = "2026.12.17-7";
 (function () {
   if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
   if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};
@@ -701,7 +701,15 @@ function geocoder(id) {
 // ---- Position reçue (WhatsApp, Google Maps, coordonnées) ----
 function lireLoc(t) {
   t = String(t || "");
-  var m = /#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/.exec(t) || /(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})/.exec(t);
+  try { t = decodeURIComponent(t.replace(/\+/g, " ")); } catch (e) {}          // %2C devient une virgule
+  var d = /(\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["″”]|'')?\s*([NS])[\s,;]+(\d{1,3})\s*°\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["″”]|'')?\s*([EWO])/i.exec(t);
+  if (d) {
+    var la0 = +d[1] + (+d[2]) / 60 + parseFloat(d[3].replace(",", ".")) / 3600, lo0 = +d[5] + (+d[6]) / 60 + parseFloat(d[7].replace(",", ".")) / 3600;
+    return { lat: /s/i.test(d[4]) ? -la0 : la0, lng: /[WO]/i.test(d[8]) ? -lo0 : lo0 };
+  }
+  var m = /#map=\d+\/(-?\d+\.\d+)\/(-?\d+\.\d+)/.exec(t)
+    || /(?:^|[^\d.])(-?\d{1,2}\.\d{2,})\s*[,;]\s*(-?\d{1,3}\.\d{2,})/.exec(t)
+    || /(?:^|[^\d.])(-?\d{1,2}\.\d{3,})\s+(-?\d{1,3}\.\d{3,})/.exec(t);
   if (m) { var la = +m[1], lo = +m[2]; if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) return { lat: la, lng: lo }; }
   var u = /https:\/\/[^\s]+/.exec(t);
   if (u && lienCarte(u[0])) return { lien: u[0] };
@@ -733,7 +741,11 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-coller]"), functio
   b.addEventListener("click", function () {
     var id = b.getAttribute("data-coller");
     function essayer(t) {
-      if (!appliquerLoc(id, t)) { var e = $("locErr_" + id); e.textContent = "Aucune position reconnue. Collez le lien Google Maps ou les coordonnées reçus."; e.hidden = false; }
+      if (!appliquerLoc(id, t)) {
+        var e = $("locErr_" + id), vu = String(t || "").replace(/\s+/g, " ").slice(0, 80);
+        e.textContent = (vu ? "Aucune position reconnue dans : « " + vu + " ». " : "Rien à coller. ") + "Dans WhatsApp, appuyez longuement sur la position puis « Copier », ou ouvrez-la dans Google Maps, touchez Partager, puis Copier le lien.";
+        e.hidden = false;
+      }
     }
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(essayer).catch(function () { essayer(window.prompt("Collez ici la position reçue (lien ou coordonnées) :") || ""); });
     else essayer(window.prompt("Collez ici la position reçue (lien ou coordonnées) :") || "");
