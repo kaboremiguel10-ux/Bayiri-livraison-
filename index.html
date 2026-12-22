@@ -75,6 +75,23 @@ h3.step:first-child{margin-top:0}
 .stars{display:flex;gap:6px;margin:8px 0}.stars button{font-size:1.8rem;background:none;border:0;color:var(--line);cursor:pointer;padding:0 4px}.stars button.on{color:var(--orange)}
 .sv{border-bottom:1px solid var(--line);padding:12px 0}.sv:last-child{border:0}.sv .prog{margin:10px 0}.sv .btn{margin-top:6px}
 [hidden]{display:none!important}
+@keyframes monte{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes roule{from{left:-12%}to{left:104%}}
+@keyframes bat{50%{transform:scale(1.04)}}
+.hero>*{animation:monte .6s ease backwards}
+.hero>:nth-child(2){animation-delay:.1s}.hero>:nth-child(3){animation-delay:.2s}.hero>:nth-child(4){animation-delay:.3s}.hero>:nth-child(5){animation-delay:.4s}.hero>:nth-child(6){animation-delay:.5s}
+.card,section{animation:monte .5s ease backwards}
+#cta{animation:bat 1.8s ease-in-out .8s 3}
+.piste{position:relative;height:34px;overflow:hidden;border-bottom:2px dashed rgba(255,255,255,.5);animation:none!important}
+.piste span{position:absolute;bottom:2px;font-size:1.6rem;transform:scaleX(-1);animation:roule 4s linear infinite}
+.choix button{transition:transform .2s}.choix button:active{transform:scale(.92)}
+@keyframes pop{50%{transform:scale(1.08)}}
+@keyframes onde{from{box-shadow:0 0 0 0 rgba(37,211,102,.6)}to{box-shadow:0 0 0 16px rgba(37,211,102,0)}}
+.choix button{animation:monte .4s ease backwards}
+.choix button:nth-child(2){animation-delay:.06s}.choix button:nth-child(3){animation-delay:.12s}.choix button:nth-child(4){animation-delay:.18s}.choix button:nth-child(5){animation-delay:.24s}
+.choix button.on{animation:pop .3s ease}
+.wa{animation:onde 2s ease-out 3}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.piste{display:none}}
 a.loc{display:inline-block;text-decoration:none}
 body:has(input:focus,textarea:focus) .wa{display:none}
 input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-offset:1px}
@@ -83,11 +100,12 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 </head>
 <body>
 <div class="wrap">
-<nav><span>🛵 Bayiri livreur 🇧🇫</span><a href="#compte" id="navCompte">Créer mon compte</a><button class="loc" type="button" id="histoBtn">🕘 Historique</button></nav>
+<nav><span>🛵 Bayiri livreur 🇧🇫</span><a href="#compte" id="navCompte">Créer mon compte</a><button class="loc" type="button" id="histoBtn" aria-label="Historique" title="Historique">🕘</button></nav>
 <div class="card" id="histoCard" hidden><b>🕘 Anciennes commandes</b><div id="histo"></div></div>
 
 <section class="hero">
 <h1>Livré vite,<br>livré bien.</h1>
+<div class="piste" aria-hidden="true"><span>🛵</span></div>
 <div class="tags"><span>Rapide</span><span>Fiable</span><span>Prix annoncé d’avance</span></div>
 <p>Colis, repas, courses, documents : on les récupère et on vous les livre partout à Ouagadougou.</p>
 <a class="btn" id="cta" href="#commande">Commander maintenant</a>
@@ -312,7 +330,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
-var CONFIG_ATTENDUE = "2026.12.17-7";
+var CONFIG_ATTENDUE = "2026.12.22-4";
 (function () {
   if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
   if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};
