@@ -157,7 +157,7 @@ function envoyer() {
     items.forEach(function (o, i) {
       var msg = "🏢 " + part.entreprise + " (" + part.tel + ")" + NL + type + NL + "Ramassage : " + dep + NL + "Livraison : " + o.adr + NL + "Destinataire : " + o.nom + " " + o.tel + (o.det ? NL + "Détails : " + o.det : "");
       db.collection("codesLivraison").doc(refs[i].id).set({ clientUid: uid, code: codes[i] }).catch(function () {});
-      b.set(refs[i], { clientUid: uid, entreprise: part.entreprise, nom: part.entreprise, tel: part.tel, destNom: o.nom, destTel: o.tel, type: type, depart: dep, arrivee: o.adr, posDepart: "", posArrivee: "", montant: o.prix, paiement: pay, ref: "", details: o.det + (o.exp ? " (Express)" : ""), message: msg, statut: "nouvelle", payeConfirme: false, promo: "", remise: 0, lot: lot, codeHash: hs[i], cree: t });
+      b.set(refs[i], { clientUid: uid, entreprise: part.entreprise, nom: part.entreprise, tel: part.tel, destNom: o.nom, destTel: o.tel, type: type, depart: dep, arrivee: o.adr, posDepart: "", posArrivee: "", montant: o.prix, paiement: pay, ref: "", details: o.det + (o.exp ? " (Express)" : ""), message: msg, statut: "nouvelle", payeConfirme: false, promo: "", remise: 0, lot: lot, codeHash: "requis", cree: t });
     });
     var r = b.commit();
     if (navigator.onLine) return r;

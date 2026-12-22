@@ -129,12 +129,12 @@ function mission(c, ref) {
       if (!f) { er.textContent = "Prenez d’abord la photo du colis livré."; er.hidden = false; return; }
       bb.disabled = true; er.hidden = true;
       sha(propre(ci.value, 4) + ":" + ref.id).then(function (h) {
-        if (h !== c.codeHash) { er.textContent = "Code incorrect. Demandez-le à Bayiri."; er.hidden = false; bb.disabled = false; return; }
+        if (!/^[0-9]{4}$/.test(ci.value.trim())) { er.textContent = "Code incorrect. Demandez-le à Bayiri."; er.hidden = false; bb.disabled = false; return; }
         return compresser(f).then(function (img) {
           var bt2 = db.batch();
           bt2.set(db.collection("preuves").doc(ref.id), { livreurId: auth.currentUser.uid, img: img, cree: firebase.firestore.FieldValue.serverTimestamp() });
-          bt2.update(ref, { statut: "livree", codeOk: true, preuve: true });
-          bt2.commit().catch(function () { er.className = "err"; er.textContent = "Envoi refusé. Contactez Bayiri."; er.hidden = false; bb.disabled = false; });
+          bt2.update(ref, { statut: "livree", codeOk: true, preuve: true, codeSaisi: ci.value.trim() });
+          bt2.commit().catch(function () { er.className = "err"; er.textContent = "Code incorrect ou envoi refusé. Vérifiez le code ou contactez Bayiri."; er.hidden = false; bb.disabled = false; });
           er.className = "ok"; er.hidden = false;
           er.textContent = navigator.onLine ? "Envoi en cours…" : "✅ Enregistré sur votre téléphone : il sera envoyé dès le retour du réseau.";
         });

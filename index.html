@@ -75,6 +75,9 @@ h3.step:first-child{margin-top:0}
 .stars{display:flex;gap:6px;margin:8px 0}.stars button{font-size:1.8rem;background:none;border:0;color:var(--line);cursor:pointer;padding:0 4px}.stars button.on{color:var(--orange)}
 .sv{border-bottom:1px solid var(--line);padding:12px 0}.sv:last-child{border:0}.sv .prog{margin:10px 0}.sv .btn{margin-top:6px}
 [hidden]{display:none!important}
+body:has(input:focus,textarea:focus) .wa{display:none}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-offset:1px}
+.btn:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -115,8 +118,10 @@ h3.step:first-child{margin-top:0}
 <input id="cTel" type="tel" maxlength="20" autocomplete="tel" placeholder="Ex. : 70 00 00 00">
 <label for="cQuartier">Quartier</label>
 <input id="cQuartier" maxlength="80" autocomplete="address-level2" placeholder="Ex. : Ouaga 2000, Tampouy, Zogona…">
+<details><summary>Ajouter un e-mail (facultatif)</summary>
 <label for="cMail">Adresse e-mail (facultatif)</label>
 <input id="cMail" type="email" maxlength="100" autocomplete="email" placeholder="Utile pour les entreprises : reçus et factures">
+</details>
 <label class="chk"><input type="checkbox" id="cOk"><span>J’accepte que mes informations soient utilisées pour traiter mes livraisons.</span></label>
 <p class="err" id="cErr" hidden></p>
 <br>
@@ -128,7 +133,7 @@ h3.step:first-child{margin-top:0}
 <button class="btn o" id="rBtn" type="button" style="margin-top:8px">Retrouver mes commandes</button>
 <p class="err" id="rMsg"></p>
 </details>
-<p class="note">Aucun mot de passe. Seul l’e-mail est facultatif.</p>
+<p class="note">Aucun mot de passe. L’e-mail est facultatif.</p>
 </div>
 <div class="card" id="cardProfil" hidden>
 <p class="ok" id="bienvenue"></p>
@@ -591,7 +596,7 @@ function envoyerPayload(p) {
       // trois écritures indépendantes : elles partent toutes seules au retour du réseau
       db.collection("codesLivraison").doc(p.id).set({ clientUid: uid, code: p.codeLiv }).catch(dbg);
       if (p.cap) db.collection("captures").doc(p.id).set({ clientUid: uid, img: p.cap, cree: t }).catch(dbg);
-      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, lienDepart: p.ld || "", lienArrivee: p.la || "", montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: h, cree: t })
+      return cmd.set({ clientUid: uid, promo: p.code, remise: p.remise, nom: p.nom, tel: p.tel, type: p.type, depart: p.d, arrivee: p.a, posDepart: p.pd, posArrivee: p.pa, precDepart: p.pdAcc || 0, precArrivee: p.paAcc || 0, lienDepart: p.ld || "", lienArrivee: p.la || "", montant: p.total, paiement: p.pay, ref: p.ref, capture: !!p.cap, details: p.det, message: p.msg, statut: "nouvelle", payeConfirme: false, codeHash: "requis", cree: t })
         .then(function () { alerteAdmin("🆕 Nouvelle commande", "Une commande vient d’arriver."); });
     });
   });
