@@ -75,6 +75,7 @@ h3.step:first-child{margin-top:0}
 .stars{display:flex;gap:6px;margin:8px 0}.stars button{font-size:1.8rem;background:none;border:0;color:var(--line);cursor:pointer;padding:0 4px}.stars button.on{color:var(--orange)}
 .sv{border-bottom:1px solid var(--line);padding:12px 0}.sv:last-child{border:0}.sv .prog{margin:10px 0}.sv .btn{margin-top:6px}
 [hidden]{display:none!important}
+a.loc{display:inline-block;text-decoration:none}
 body:has(input:focus,textarea:focus) .wa{display:none}
 input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-offset:1px}
 .btn:active{transform:scale(.97)}
@@ -82,7 +83,8 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 </head>
 <body>
 <div class="wrap">
-<nav><span>🛵 Bayiri livreur 🇧🇫</span><a href="#compte" id="navCompte">Créer mon compte</a></nav>
+<nav><span>🛵 Bayiri livreur 🇧🇫</span><a href="#compte" id="navCompte">Créer mon compte</a><button class="loc" type="button" id="histoBtn">🕘 Historique</button></nav>
+<div class="card" id="histoCard" hidden><b>🕘 Anciennes commandes</b><div id="histo"></div></div>
 
 <section class="hero">
 <h1>Livré vite,<br>livré bien.</h1>
@@ -168,6 +170,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 <input id="depart" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="depart">📍 Utiliser ma position</button>
 <button class="loc" type="button" data-carte="depart">🗺️ Placer sur la carte</button>
+<a class="loc" href="https://www.google.com/maps/search/?api=1&query=Ouagadougou" target="_blank" rel="noopener">🌍 Ouvrir Google Maps</a>
 <button class="loc" type="button" data-coller="depart">📋 Coller une position reçue (WhatsApp…)</button>
 <p class="err" id="locErr_depart" hidden></p>
 <div class="chips" id="adr_depart"></div>
@@ -175,6 +178,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 <input id="arrivee" maxlength="120" placeholder="Quartier, repère connu…">
 <button class="loc" type="button" data-cible="arrivee">📍 Utiliser ma position</button>
 <button class="loc" type="button" data-carte="arrivee">🗺️ Placer sur la carte</button>
+<a class="loc" href="https://www.google.com/maps/search/?api=1&query=Ouagadougou" target="_blank" rel="noopener">🌍 Ouvrir Google Maps</a>
 <button class="loc" type="button" data-coller="arrivee">📋 Coller une position reçue (WhatsApp…)</button>
 <p class="err" id="locErr_arrivee" hidden></p>
 <div class="chips" id="adr_arrivee"></div>
@@ -738,7 +742,7 @@ function appliquerLoc(id, texte) {
   return true;
 }
 ["depart", "arrivee"].forEach(function (id) {
-  $(id).addEventListener("input", function () { coords[id] = null; liens[id] = ""; });
+  $(id).addEventListener("input", function () { coords[id] = null; liens[id] = ""; positions[id] = ""; distTok++; $("distInfo").textContent = "⚠ Distance non calculée : vérifiez-la ci-dessous."; $("distInfo").hidden = false; });
   $(id).addEventListener("paste", function () { setTimeout(function () { appliquerLoc(id, $(id).value); }, 0); });
   $(id).addEventListener("change", function () { if (!appliquerLoc(id, $(id).value)) geocoder(id); });
 });
@@ -801,6 +805,12 @@ $("carteOk").addEventListener("click", function () {
   $("carteModal").hidden = true; autoDist();
 });
 
+function ancienne(o) { return o.statut === "annulee" || (o.statut === "livree" && !!o.note); }
+$("histoBtn").addEventListener("click", function () {
+  $("histoCard").hidden = !$("histoCard").hidden;
+  if (!$("histo").firstChild) $("histo").textContent = "Aucune ancienne commande pour le moment.";
+});
+
 // ---- Adresses enregistrées ----
 var ADR = "bayiri_adr";
 function lireAdr() { try { return JSON.parse(localStorage.getItem(ADR)) || []; } catch (e) { return []; } }
@@ -857,10 +867,10 @@ function suivrePosition(id, d) {
 }
 function renderSuivi(snap) {
   Object.keys(posUnsubs).forEach(function (k) { posUnsubs[k](); delete posUnsubs[k]; });
-  var z = $("suivi"); z.textContent = "";
+  var z = $("suivi"); z.textContent = ""; $("histo").textContent = "";
   var docs = snap.docs.map(function (x) { var o = x.data(); o._ref = x.ref; o._id = x.id; return o; })
-    .sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }).slice(0, 4);
-  $("suiviCard").hidden = !docs.length;
+    .sort(function (a, b) { return (b.cree ? b.cree.seconds : 9e9) - (a.cree ? a.cree.seconds : 9e9); }).slice(0, 20);
+  $("suiviCard").hidden = !docs.some(function (o) { return !ancienne(o); });
   docs.forEach(function (c) {
     var d = el2("div", "sv");
     d.appendChild(el2("b", "", c.type + " · " + c.depart + " → " + c.arrivee));
@@ -910,7 +920,7 @@ function renderSuivi(snap) {
       pv.appendChild(pbn); d.appendChild(pv);
     }
     if (c.statut === "livree") d.appendChild(c.note ? el2("p", "ok", "Merci pour votre avis : " + "★".repeat(c.note) + "☆".repeat(5 - c.note)) : avisForm(c));
-    z.appendChild(d);
+    (ancienne(c) ? $("histo") : z).appendChild(d);
   });
 }
 function suivre() {
