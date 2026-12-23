@@ -489,7 +489,7 @@ Array.prototype.forEach.call(document.querySelectorAll('input[name="pay"]'), fun
 // ---- Localisation ----
 var positions = { depart: "", arrivee: "" };
 ["depart", "arrivee"].forEach(function (id) {
-  $(id).addEventListener("input", function () { positions[id] = ""; });
+  
 });
 Array.prototype.forEach.call(document.querySelectorAll(".loc[data-cible]"), function (b) {
   var cible = b.getAttribute("data-cible"), e = $("locErr_" + cible), LIBELLE = "📍 Utiliser ma position";
@@ -704,12 +704,16 @@ function km(a, b) {
 var distTok = 0;
 function autoDist() {
   var a = coords.depart, b = coords.arrivee, i = $("distInfo");
-  if (!a || !b) { i.hidden = true; return; }
+  if (!a || !b) {
+    i.textContent = "⚠ Prix automatique impossible : position " + (!a && !b ? "de ramassage et de livraison" : !a ? "de ramassage" : "de livraison") + " manquante. Placez-la sur la carte ou choisissez la distance.";
+    i.hidden = !(coords.depart || coords.arrivee || $("depart").value || $("arrivee").value); return;
+  }
   var tok = ++distTok;
   function appliquer(d, route) {
     if (tok !== distTok) return;
     $("dist").value = d <= 5 ? String(cfg.d1) : d <= 11 ? String(cfg.d2) : d <= 15 ? String(cfg.d3) : "0";
-    i.textContent = "📏 Distance " + (route ? "par la route" : "estimée") + " : environ " + d.toFixed(1).replace(".", ",") + " km (calculée automatiquement, vous pouvez la modifier).";
+    majPaiement(); window.majTuiles();
+    i.textContent = "📏 Distance " + (route ? "par la route" : "estimée") + " : environ " + d.toFixed(1).replace(".", ",") + " km" + (montant() ? " · Prix : " + fcfa(montant()) : " · Prix à convenir") + ".";
     i.hidden = false; majPaiement();
   }
   fetch("https://router.project-osrm.org/route/v1/driving/" + a.lng + "," + a.lat + ";" + b.lng + "," + b.lat + "?overview=false")
@@ -760,7 +764,11 @@ function appliquerLoc(id, texte) {
   return true;
 }
 ["depart", "arrivee"].forEach(function (id) {
-  $(id).addEventListener("input", function () { coords[id] = null; liens[id] = ""; positions[id] = ""; distTok++; $("distInfo").textContent = "⚠ Distance non calculée : vérifiez-la ci-dessous."; $("distInfo").hidden = false; });
+  $(id).addEventListener("input", function () {
+    // un point GPS / carte reste gardé quand on ajoute des détails ; vider le champ l'efface
+    if ((positions[id] || liens[id]) && $(id).value.trim()) return;
+    coords[id] = null; liens[id] = ""; positions[id] = ""; distTok++; autoDist();
+  });
   $(id).addEventListener("paste", function () { setTimeout(function () { appliquerLoc(id, $(id).value); }, 0); });
   $(id).addEventListener("change", function () { if (!appliquerLoc(id, $(id).value)) geocoder(id); });
 });

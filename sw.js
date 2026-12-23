@@ -1,5 +1,5 @@
 // Service worker Bayiri : l'application s'ouvre sans réseau.
-var VERSION = "bayiri-2026.12.22-4";
+var VERSION = "bayiri-2026.12.22-5";
 var LOCAL = ["./", "index.html", "livreur.html", "admin.html", "partenaire.html", "regles.html", "conditions.html", "diagnostic.html", "style.css", "firebase-config.js",
   "manifest.webmanifest", "manifest-livreur.webmanifest", "manifest-admin.webmanifest", "manifest-partenaire.webmanifest",
   "icon-192.png", "icon-512.png", "icon-livreur-192.png", "icon-admin-192.png", "icon-partenaire-192.png"];
