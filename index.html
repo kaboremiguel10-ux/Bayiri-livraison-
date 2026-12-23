@@ -331,7 +331,7 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--orange);outline-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 // Garde : si firebase-config.js est une ancienne version, on remplace les fonctions manquantes pour ne rien bloquer.
-var CONFIG_ATTENDUE = "2026.12.22-4";
+var CONFIG_ATTENDUE = "2026.12.22-7";
 (function () {
   if (typeof connexionClient !== "function") window.connexionClient = function () { return auth.signInAnonymously(); };
   if (typeof alerteAdmin !== "function") window.alerteAdmin = function () {};
@@ -727,8 +727,8 @@ function geocoder(id) {
   if (!t || positions[id] || liens[id]) return;
   fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=bf&viewbox=-1.75,12.55,-1.30,12.20&bounded=1&q=" + encodeURIComponent(t + ", Ouagadougou"))
     .then(function (r) { return r.json(); })
-    .then(function (j) { if (j && j[0] && propre($(id).value, 120) === t) { coords[id] = { lat: +j[0].lat, lng: +j[0].lon }; autoDist(); } })
-    .catch(function () {});
+    .then(function (j) { if (j && j[0] && propre($(id).value, 120) === t) { coords[id] = { lat: +j[0].lat, lng: +j[0].lon }; autoDist(); } else autoDist(); })
+    .catch(function () { autoDist(); });
 }
 // ---- Position reçue (WhatsApp, Google Maps, coordonnées) ----
 function lireLoc(t) {
