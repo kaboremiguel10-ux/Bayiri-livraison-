@@ -125,7 +125,7 @@ function chargerPublic(apres) {
 }
 
 // ---- Version affichée en bas de chaque page (pour vérifier que la mise à jour est en ligne) ----
-var VERSION = "2026.12.22-5";
+var VERSION = "2026.12.22-6";
 document.addEventListener("DOMContentLoaded", function () {
   var p = document.createElement("p"); p.className = "note"; p.style.cssText = "text-align:center;margin:18px 0 8px";
   p.textContent = "Version " + VERSION; document.body.appendChild(p);
